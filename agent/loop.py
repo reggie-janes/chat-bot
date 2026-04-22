@@ -1,0 +1,40 @@
+"""Interactive REPL loop: read user input, call the agent, handle errors, repeat."""
+
+from typing import Any
+
+import openai
+
+from .client import SYSTEM_PROMPT, create_client
+from .errors import format_api_error
+from .run import run_agent
+
+
+def main() -> None:
+    client = create_client()
+    messages: list[Any] = [{"role": "system", "content": SYSTEM_PROMPT}]
+
+    print("Agent ready. Type 'quit' to exit.\n")
+
+    while True:
+        try:
+            user_input = input("You: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nBye!")
+            break
+
+        if not user_input:
+            continue
+        if user_input.lower() in ("quit", "exit"):
+            print("Bye!")
+            break
+
+        messages.append({"role": "user", "content": user_input})
+        turn_start = len(messages)
+        try:
+            reply = run_agent(client, messages)
+        except openai.OpenAIError as e:
+            del messages[turn_start - 1 :]
+            print(f"[!] {format_api_error(e)}\n")
+            continue
+        messages.append({"role": "assistant", "content": reply})
+        print()

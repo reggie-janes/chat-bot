@@ -1,0 +1,18 @@
+[project]
+name = "todo-agent"
+version = "0.1.0"
+description = "Educational AI tool-using agent"
+requires-python = ">=3.14"
+dependencies = [
+    "fastmcp",
+    "openai",
+    "python-dotenv",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tools", "agent"]

@@ -1,0 +1,41 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run agent",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/agent.py",
+            "console": "integratedTerminal",
+            "justMyCode": true,
+            "envFile": "${workspaceFolder}/.env"
+        },
+        {
+            "name": "Pytest: current file",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": ["${file}", "-vv"],
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "Pytest: all tools",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": ["tools/", "-vv"],
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "MCP server (fastmcp)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "fastmcp",
+            "args": ["run", "tools/server.py"],
+            "console": "integratedTerminal",
+            "justMyCode": true
+        }
+    ]
+}
