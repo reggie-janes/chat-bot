@@ -78,14 +78,13 @@ def run_agent(client: OpenAI, messages: list[Any]) -> str:
     final_content_parts: list[str] = []
 
     while True:
-        stream = client.chat.completions.create(
+        with client.chat.completions.create(
             model=MODEL,
             messages=messages,
             tools=TOOL_SCHEMAS,
             stream=True,
-        )
-
-        content_parts, tool_calls = _consume_stream(stream)
+        ) as stream:
+            content_parts, tool_calls = _consume_stream(stream)
         final_content_parts.extend(content_parts)
 
         if not tool_calls:

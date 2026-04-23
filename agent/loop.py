@@ -36,5 +36,9 @@ def main() -> None:
             del messages[turn_start - 1 :]
             print(f"[!] {format_api_error(e)}\n")
             continue
+        except KeyboardInterrupt:
+            del messages[turn_start - 1 :]
+            print("\n[interrupted]\n")
+            continue
         messages.append({"role": "assistant", "content": reply})
         print()
