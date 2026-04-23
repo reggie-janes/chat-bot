@@ -51,6 +51,7 @@ uv run fastmcp run tools/server.py
   - `calculator/` — Math expression evaluator (`calculator.py`, `mcp.py`, `calculator_test.py`)
   - `time/` — Current date/time (`time.py`, `mcp.py`, `time_test.py`)
   - `todo/` — In-memory todo list (`todo.py`, `mcp.py`, `todo_test.py`)
+  - `weather/` — Current weather via Open-Meteo, no API key (`weather.py`, `mcp.py`, `weather_test.py`) — real network call that can time out or fail
   - Each subpackage's `__init__.py` re-exports `OPENAI_SCHEMA`, `dispatch`, and `mcp` from `.mcp`
   - `server.py` — FastMCP server registering all tool subpackages
   - `__init__.py` — Re-exports `TOOL_SCHEMAS` and `TOOL_FUNCTIONS` for the agent package

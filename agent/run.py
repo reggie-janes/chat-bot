@@ -47,7 +47,12 @@ def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
 
 
 def execute_tool_call(tc: dict) -> str:
-    """Execute a single tool call dict `{id, name, arguments}` and return the result string."""
+    """Execute a single tool call dict `{id, name, arguments}` and return the result string.
+
+    Wraps dispatch in a try/except so an unexpected tool exception (e.g. an
+    unhandled network error) is surfaced back to the model as structured JSON
+    rather than crashing the REPL.
+    """
     name = tc["name"]
     try:
         args = json.loads(tc["arguments"]) if tc["arguments"] else {}
@@ -55,7 +60,13 @@ def execute_tool_call(tc: dict) -> str:
         args = {}
 
     func = TOOL_FUNCTIONS.get(name)
-    result = func(args) if func else json.dumps({"error": f"Unknown tool: {name}"})
+    if func is None:
+        result = json.dumps({"error": f"Unknown tool: {name}"})
+    else:
+        try:
+            result = func(args)
+        except Exception as e:
+            result = json.dumps({"error": f"Tool {name!r} raised {type(e).__name__}: {e}"})
 
     display = result if len(result) <= 200 else result[:200] + "..."
     print(f"  -> calling {name}({args}) = {display}")

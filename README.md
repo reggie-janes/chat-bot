@@ -98,11 +98,16 @@ Type `quit` to exit.
 │   │   ├── time.py
 │   │   ├── mcp.py
 │   │   └── time_test.py
-│   └── todo/
+│   ├── todo/
+│   │   ├── __init__.py
+│   │   ├── todo.py
+│   │   ├── mcp.py
+│   │   └── todo_test.py
+│   └── weather/
 │       ├── __init__.py
-│       ├── todo.py
+│       ├── weather.py     Calls Open-Meteo (network, no API key)
 │       ├── mcp.py
-│       └── todo_test.py
+│       └── weather_test.py
 ├── pyproject.toml        Project config and dependencies
 ├── .env.example          Template for API key
 └── .devcontainer/
@@ -127,6 +132,7 @@ This is the core pattern behind AI agents like Claude Code, ChatGPT plugins, and
 | `calculator` | Evaluates math expressions (`2 + 2`, `3.14 * 10**2`) |
 | `get_current_time` | Returns the current date and time |
 | `manage_todo` | Add, list, or remove items from an in-memory todo list |
+| `get_weather` | Current weather for a city via Open-Meteo (real network call — may be slow or fail) |
 
 ## Adding Your Own Tools
 
