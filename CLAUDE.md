@@ -22,7 +22,7 @@ To develop, open this project in a devcontainer-compatible editor (e.g., VS Code
 ## Running
 
 ```bash
-uv run python -m agent
+uv run python main.py
 ```
 
 ## Testing
@@ -39,18 +39,19 @@ uv run fastmcp run tools/server.py
 
 ## Architecture
 
-- **agent/** — Agent package. Run with `python -m agent`.
+- **main.py** — Root entry point. Imports `main` from `agent.loop` and runs it (launched via `python main.py`).
+- **agent/** — Agent package.
   - `client.py` — loads `.env`, builds the OpenAI client, exposes `MODEL` and `SYSTEM_PROMPT`
   - `system_prompt.md` — system prompt text
   - `errors.py` — `format_api_error()` for OpenAI/OpenRouter SDK errors
   - `run.py` — `run_agent()`: one turn of streaming + tool-call execution, loops until plain-text reply
   - `loop.py` — `main()`: interactive REPL
-  - `__main__.py` — entry point so `python -m agent` works
   - `test/` — pytest tests for the above
-- **tools/** — Tool package. Each tool has three files: implementation, FastMCP wrapper, and tests. Named `tools/` (not `mcp/`) to avoid shadowing the `mcp` PyPI package that fastmcp depends on.
-  - `calculator.py` / `calculator_mcp.py` / `calculator_test.py` — Math expression evaluator
-  - `time.py` / `time_mcp.py` / `time_test.py` — Current date/time
-  - `todo.py` / `todo_mcp.py` / `todo_test.py` — In-memory todo list
-  - `server.py` — FastMCP server registering all tools
+- **tools/** — Tool package. Each tool lives in its own subpackage with three files: implementation, `mcp.py` (FastMCP wrapper + OpenAI schema + dispatch), and tests. Named `tools/` (not `mcp/`) to avoid shadowing the `mcp` PyPI package that fastmcp depends on.
+  - `calculator/` — Math expression evaluator (`calculator.py`, `mcp.py`, `calculator_test.py`)
+  - `time/` — Current date/time (`time.py`, `mcp.py`, `time_test.py`)
+  - `todo/` — In-memory todo list (`todo.py`, `mcp.py`, `todo_test.py`)
+  - Each subpackage's `__init__.py` re-exports `OPENAI_SCHEMA`, `dispatch`, and `mcp` from `.mcp`
+  - `server.py` — FastMCP server registering all tool subpackages
   - `__init__.py` — Re-exports `TOOL_SCHEMAS` and `TOOL_FUNCTIONS` for the agent package
 - **Model**: `meta-llama/llama-3.1-8b-instruct:free` (free on OpenRouter, supports tool use)

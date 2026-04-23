@@ -49,7 +49,7 @@ uv sync
 ## Running
 
 ```bash
-uv run python -m agent
+uv run python main.py
 ```
 
 ### Run tests
@@ -76,9 +76,9 @@ Type `quit` to exit.
 ## Project Structure
 
 ```
+├── main.py               Entry point — `python main.py`
 ├── agent/
 │   ├── __init__.py       Re-exports main()
-│   ├── __main__.py       Entry point — `python -m agent`
 │   ├── client.py         Loads .env, builds OpenAI client, exposes MODEL/SYSTEM_PROMPT
 │   ├── system_prompt.md  System prompt text
 │   ├── errors.py         Human-readable OpenAI/OpenRouter error formatting
@@ -87,16 +87,22 @@ Type `quit` to exit.
 │   └── test/             Pytest tests for the agent package
 ├── tools/
 │   ├── __init__.py       Re-exports TOOL_SCHEMAS and TOOL_FUNCTIONS
-│   ├── calculator.py     Calculator implementation
-│   ├── calculator_mcp.py FastMCP wrapper
-│   ├── calculator_test.py Tests
-│   ├── time.py           Current time implementation
-│   ├── time_mcp.py       FastMCP wrapper
-│   ├── time_test.py      Tests
-│   ├── todo.py           Todo list implementation
-│   ├── todo_mcp.py       FastMCP wrapper
-│   ├── todo_test.py      Tests
-│   └── server.py         FastMCP server (all tools)
+│   ├── server.py         FastMCP server (mounts all tool subpackages)
+│   ├── calculator/
+│   │   ├── __init__.py   Re-exports OPENAI_SCHEMA, dispatch, mcp
+│   │   ├── calculator.py Implementation
+│   │   ├── mcp.py        FastMCP wrapper + OpenAI schema
+│   │   └── calculator_test.py
+│   ├── time/
+│   │   ├── __init__.py
+│   │   ├── time.py
+│   │   ├── mcp.py
+│   │   └── time_test.py
+│   └── todo/
+│       ├── __init__.py
+│       ├── todo.py
+│       ├── mcp.py
+│       └── todo_test.py
 ├── pyproject.toml        Project config and dependencies
 ├── .env.example          Template for API key
 └── .devcontainer/
@@ -124,9 +130,10 @@ This is the core pattern behind AI agents like Claude Code, ChatGPT plugins, and
 
 ## Adding Your Own Tools
 
-1. Create `tools/yourtool.py` with a function that returns a JSON string
-2. Create `tools/yourtool_mcp.py` with a FastMCP `@mcp.tool()` wrapper
-3. Create `tools/yourtool_test.py` with tests
-4. Register the tool in `tools/server.py` and `tools/__init__.py` (schemas + functions)
+1. Create a new subfolder `tools/yourtool/` with an `__init__.py` that re-exports `OPENAI_SCHEMA`, `dispatch`, and `mcp` from `.mcp`
+2. Add `tools/yourtool/yourtool.py` with a function that returns a JSON string
+3. Add `tools/yourtool/mcp.py` with the FastMCP `@mcp.tool()` wrapper, `OPENAI_SCHEMA`, and `dispatch`
+4. Add `tools/yourtool/yourtool_test.py` with tests
+5. Register the tool in `tools/server.py` and `tools/__init__.py` (schemas + functions)
 
 The agent will pick it up automatically — no changes to the `agent/` package needed.
