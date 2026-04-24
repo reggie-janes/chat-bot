@@ -35,10 +35,18 @@ _WMO_CODES = {
 
 
 def get_weather(city: str) -> str:
-    """Fetch current weather for a city via Open-Meteo (no API key required)."""
+    """Fetch current weather for a city via Open-Meteo (no API key required).
+
+    All failures — bad input, unknown city, timeouts, HTTP and network errors —
+    are returned as `{"error": "..."}` JSON. This function never raises, so
+    the agent loop can forward the result straight back to the model.
+    """
     if not city or not city.strip():
         return json.dumps({"error": "City name is required"})
 
+    # Two-step: geocode the name to lat/lon, then fetch the forecast for that
+    # point. Reuse a single httpx.Client so the second request benefits from
+    # the already-warm connection.
     try:
         with httpx.Client(timeout=_TIMEOUT_S) as client:
             geo = client.get(_GEOCODE_URL, params={"name": city, "count": 1})

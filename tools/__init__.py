@@ -1,3 +1,5 @@
+# Package is named `tools/` (not `mcp/`) to avoid shadowing the `mcp` PyPI
+# package, which is a transitive dependency of fastmcp.
 from openai.types.chat import ChatCompletionFunctionToolParam
 
 from .calculator import OPENAI_SCHEMA as _calc_schema, dispatch as _calc_dispatch
@@ -12,6 +14,8 @@ TOOL_SCHEMAS: list[ChatCompletionFunctionToolParam] = [
     _weather_schema,
 ]
 
+# Keys MUST match the `function.name` field in each OPENAI_SCHEMA above —
+# `execute_tool_call` looks up the dispatcher by the name the model emitted.
 TOOL_FUNCTIONS = {
     "calculator": _calc_dispatch,
     "get_current_time": _time_dispatch,

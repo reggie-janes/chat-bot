@@ -37,6 +37,9 @@ def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
             content_parts.append(delta.content)
 
         if delta.tool_calls:
+            # Tool calls stream as fragments keyed by `index` so parallel calls
+            # stay separated. `arguments` arrives as a chunked JSON string that
+            # we concatenate here and parse once the stream is complete.
             for tc_delta in delta.tool_calls:
                 idx = tc_delta.index if tc_delta.index is not None else 0
                 slot = tool_calls.setdefault(idx, {"id": "", "name": "", "arguments": ""})
@@ -95,6 +98,9 @@ def execute_tool_call(tc: dict) -> str:
     rather than crashing the REPL.
     """
     name = tc["name"]
+    # Small free-tier models occasionally emit malformed JSON. Fall back to {}
+    # so the tool at least runs with defaults and returns a structured error
+    # rather than crashing the loop.
     try:
         args = json.loads(tc["arguments"]) if tc["arguments"] else {}
     except json.JSONDecodeError:

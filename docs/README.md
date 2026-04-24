@@ -1,0 +1,19 @@
+# Documentation
+
+Internal documentation for the tool-using agent. Start with the [project README](../README.md) for setup and running.
+
+## Contents
+
+- [**architecture.md**](architecture.md) — how the pieces fit together: REPL, agent loop, tool dispatch, MCP server.
+- [**agent.md**](agent.md) — the `agent/` package in detail: streaming, tool-call accumulation, error handling.
+- [**tools.md**](tools.md) — how tools are structured, how the two surfaces (OpenAI + MCP) relate, and how to add your own.
+- [**model-fallback.md**](model-fallback.md) — how `models.txt` is used to survive free-tier rate limits.
+
+## Per-tool READMEs
+
+Each tool subpackage has its own README with the tool's schema, examples, and failure modes:
+
+- [tools/calculator](../tools/calculator/README.md)
+- [tools/time](../tools/time/README.md)
+- [tools/todo](../tools/todo/README.md)
+- [tools/weather](../tools/weather/README.md)

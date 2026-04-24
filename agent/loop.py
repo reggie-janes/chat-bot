@@ -29,6 +29,11 @@ def main() -> None:
             break
 
         messages.append({"role": "user", "content": user_input})
+        # `turn_start` points one past the user message we just appended.
+        # `turn_start - 1` is its index, so rolling back with
+        # `del messages[turn_start - 1 :]` discards the user message AND any
+        # partial assistant/tool messages `run_agent` added before failing —
+        # leaving history in a clean, resendable state.
         turn_start = len(messages)
         try:
             reply = run_agent(client, messages)
