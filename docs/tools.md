@@ -74,6 +74,7 @@ See each subpackage's README for the full parameter / return shape and examples.
 | Tool | OpenAI name | Description | README |
 |------|-------------|-------------|--------|
 | Calculator | `calculator` | Evaluate math expressions. | [tools/calculator](../tools/calculator/README.md) |
+| Math | `math` | Apply a math function (sqrt, exp, ln) to a number. | [tools/math](../tools/math/README.md) |
 | Time | `get_current_time` | Current local date, time, and UTC offset. | [tools/time](../tools/time/README.md) |
 | Todo | `manage_todo` | Add / list / remove items in an in-memory todo list. | [tools/todo](../tools/todo/README.md) |
 | Weather | `get_weather` | Current weather for a city via Open-Meteo (network call). | [tools/weather](../tools/weather/README.md) |

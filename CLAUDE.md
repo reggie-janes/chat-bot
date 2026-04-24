@@ -50,6 +50,7 @@ uv run fastmcp run tools/server.py
   - `test/` — pytest tests for the above
 - **tools/** — Tool package. Each tool lives in its own subpackage with three files: implementation, `mcp.py` (FastMCP wrapper + OpenAI schema + dispatch), and tests. Named `tools/` (not `mcp/`) to avoid shadowing the `mcp` PyPI package that fastmcp depends on.
   - `calculator/` — Math expression evaluator (`calculator.py`, `mcp.py`, `calculator_test.py`)
+  - `math/` — Math functions: sqrt, exp, ln (`math_funcs.py`, `mcp.py`, `math_test.py`)
   - `time/` — Current date/time (`time.py`, `mcp.py`, `time_test.py`)
   - `todo/` — In-memory todo list (`todo.py`, `mcp.py`, `todo_test.py`)
   - `weather/` — Current weather via Open-Meteo, no API key (`weather.py`, `mcp.py`, `weather_test.py`) — real network call that can time out or fail
