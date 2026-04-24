@@ -40,6 +40,8 @@ Edit `.env` and paste your OpenRouter API key:
 OPENROUTER_API_KEY=sk-or-v1-...
 ```
 
+Optional: edit `models.txt` to change which models (and in what order) are tried on rate-limit / quota errors.
+
 ### Install dependencies
 
 ```bash
@@ -77,9 +79,10 @@ Type `quit` to exit.
 
 ```
 ├── main.py               Entry point — `python main.py`
+├── models.txt            Fallback-ordered list of OpenRouter model IDs
 ├── agent/
 │   ├── __init__.py       Re-exports main()
-│   ├── client.py         Loads .env, builds OpenAI client, exposes MODEL/SYSTEM_PROMPT
+│   ├── client.py         Loads .env and models.txt, builds OpenAI client, exposes MODELS/SYSTEM_PROMPT
 │   ├── system_prompt.md  System prompt text
 │   ├── errors.py         Human-readable OpenAI/OpenRouter error formatting
 │   ├── run.py            run_agent(): one streaming turn + tool-call execution
@@ -124,6 +127,10 @@ Type `quit` to exit.
 4. If the model returns **text** — it's printed as the response
 
 This is the core pattern behind AI agents like Claude Code, ChatGPT plugins, and similar systems.
+
+### Model fallback
+
+Free OpenRouter models frequently hit rate-limit (429) or quota (402) errors. The agent reads `models.txt` (one model ID per line, `#` starts a comment) and tries them in order. If one returns a retryable error — either before streaming starts or mid-stream — the agent re-sends the same conversation history to the next model. Chat Completions is stateless, so the next model has no idea it's a continuation.
 
 ## Available Tools
 

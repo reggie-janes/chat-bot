@@ -3,11 +3,19 @@
 import json
 from typing import Any
 
+import openai
 from openai import OpenAI
 
 from tools import TOOL_FUNCTIONS, TOOL_SCHEMAS
 
-from .client import MODEL
+from .client import MODELS
+from .errors import format_api_error
+
+_FALLBACK_STATUSES = {402, 408, 429, 500, 502, 503, 504}
+
+
+def _should_fallback(e: openai.APIStatusError) -> bool:
+    return isinstance(e, openai.RateLimitError) or e.status_code in _FALLBACK_STATUSES
 
 
 def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
@@ -46,6 +54,39 @@ def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
     return content_parts, tool_calls
 
 
+def _stream_with_fallback(
+    client: OpenAI, messages: list[Any]
+) -> tuple[list[str], dict[int, dict]]:
+    """Try each model in MODELS in order; return the first success.
+
+    Pre-stream errors (raised by create()) swap silently to the next model.
+    Mid-stream errors (raised while iterating chunks) also fall back, but
+    announce the switch on a fresh line so the user sees why the partial
+    content on screen stopped. The assistant message is only appended to
+    history after a successful stream, so retrying with the same `messages`
+    is safe.
+    """
+    last_error: openai.APIStatusError | None = None
+    for i, model in enumerate(MODELS):
+        try:
+            with client.chat.completions.create(
+                model=model,
+                messages=messages,
+                tools=TOOL_SCHEMAS,
+                stream=True,
+            ) as stream:
+                return _consume_stream(stream)
+        except openai.APIStatusError as e:
+            if not _should_fallback(e):
+                raise
+            last_error = e
+            next_model = MODELS[i + 1] if i + 1 < len(MODELS) else None
+            if next_model:
+                print(f"\n[!] {model}: {format_api_error(e)} — switching to {next_model}")
+    assert last_error is not None
+    raise last_error
+
+
 def execute_tool_call(tc: dict) -> str:
     """Execute a single tool call dict `{id, name, arguments}` and return the result string.
 
@@ -78,13 +119,7 @@ def run_agent(client: OpenAI, messages: list[Any]) -> str:
     final_content_parts: list[str] = []
 
     while True:
-        with client.chat.completions.create(
-            model=MODEL,
-            messages=messages,
-            tools=TOOL_SCHEMAS,
-            stream=True,
-        ) as stream:
-            content_parts, tool_calls = _consume_stream(stream)
+        content_parts, tool_calls = _stream_with_fallback(client, messages)
         final_content_parts.extend(content_parts)
 
         if not tool_calls:
