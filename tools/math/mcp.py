@@ -23,7 +23,7 @@ OPENAI_SCHEMA: ChatCompletionFunctionToolParam = {
                 "function": {
                     "type": "string",
                     "enum": ["sqrt", "exp", "ln"],
-                    "description": "The function to apply: sqrt (square root), exp (e^x), ln (natural log).",
+                    "description": "The function to apply: sqrt (square root, requires x >= 0), exp (e^x, may overflow for large x), ln (natural log, requires x > 0).",
                 },
                 "x": {
                     "type": "number",

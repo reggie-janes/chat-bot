@@ -29,6 +29,11 @@ def test_exp_zero():
     assert result == {"result": 1.0}
 
 
+def test_exp_overflow():
+    result = json.loads(math_func("exp", 1000))
+    assert "error" in result
+
+
 def test_ln():
     result = json.loads(math_func("ln", math.e))
     assert abs(result["result"] - 1.0) < 1e-10
