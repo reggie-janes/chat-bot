@@ -1,6 +1,7 @@
 """Single agent invocation: stream one turn, execute any tool calls, loop until the model returns plain text."""
 
 import json
+from datetime import datetime
 from typing import Any
 
 import openai
@@ -70,12 +71,15 @@ def _stream_with_fallback(
     history after a successful stream, so retrying with the same `messages`
     is safe.
     """
+    # Strip locally-attached metadata (e.g. `_ts`) before sending — the API
+    # may reject unknown fields. Local-only keys are conventionally underscored.
+    api_messages = [{k: v for k, v in m.items() if not k.startswith("_")} for m in messages]
     last_error: openai.APIStatusError | None = None
     for i, model in enumerate(MODELS):
         try:
             with client.chat.completions.create(
                 model=model,
-                messages=messages,
+                messages=api_messages,
                 tools=TOOL_SCHEMAS,
                 stream=True,
             ) as stream:
@@ -151,6 +155,7 @@ def run_agent(client: OpenAI, messages: list[Any]) -> str:
                     }
                     for _, tc in sorted(tool_calls.items())
                 ],
+                "_ts": datetime.now().isoformat(timespec="seconds"),
             }
         )
 
@@ -161,5 +166,6 @@ def run_agent(client: OpenAI, messages: list[Any]) -> str:
                     "role": "tool",
                     "tool_call_id": tc["id"],
                     "content": result,
+                    "_ts": datetime.now().isoformat(timespec="seconds"),
                 }
             )

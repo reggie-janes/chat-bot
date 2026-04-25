@@ -1,14 +1,20 @@
 """Interactive REPL loop: read user input, call the agent, handle errors, repeat."""
 
+from datetime import datetime
 from typing import Any
 
 import openai
 
+from commands import COMMANDS
 from tools.notes import render_prompt_section
 
 from .client import SYSTEM_PROMPT, create_client
 from .errors import format_api_error
 from .run import run_agent
+
+
+def _now() -> str:
+    return datetime.now().isoformat(timespec="seconds")
 
 
 def main() -> None:
@@ -34,7 +40,17 @@ def main() -> None:
             print("Bye!")
             break
 
-        messages.append({"role": "user", "content": user_input})
+        if user_input.startswith("/"):
+            name, _, args = user_input[1:].partition(" ")
+            cmd = COMMANDS.get(name)
+            if cmd is None:
+                available = ", ".join("/" + c for c in COMMANDS)
+                print(f"Unknown command: /{name}. Available: {available}\n")
+            else:
+                cmd(messages, args.strip())
+            continue
+
+        messages.append({"role": "user", "content": user_input, "_ts": _now()})
         # `turn_start` points one past the user message we just appended.
         # `turn_start - 1` is its index, so rolling back with
         # `del messages[turn_start - 1 :]` discards the user message AND any
@@ -51,5 +67,5 @@ def main() -> None:
             del messages[turn_start - 1 :]
             print("\n[interrupted]\n")
             continue
-        messages.append({"role": "assistant", "content": reply})
+        messages.append({"role": "assistant", "content": reply, "_ts": _now()})
         print()
