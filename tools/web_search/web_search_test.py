@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from . import providers as providers_mod
+from . import web_search as ws
 from .web_search import search
 
 
@@ -20,10 +21,26 @@ def _mock_httpx_client(monkeypatch, handler):
     monkeypatch.setattr(httpx, "Client", _PatchedClient)
 
 
-@pytest.fixture
-def clear_keys(monkeypatch):
+@pytest.fixture(autouse=True)
+def _isolate_providers(monkeypatch):
+    """Each test starts with no API keys and the active-provider list refreshed
+    against the current env. After the test, the list is rebuilt so module
+    state doesn't leak across tests."""
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     monkeypatch.delenv("BRAVE_SEARCH_API_KEY", raising=False)
+    ws._PROVIDERS = ws._select_configured()
+    yield
+    ws._PROVIDERS = ws._select_configured()
+
+
+@pytest.fixture
+def configure(monkeypatch):
+    """Set provider env vars and rebuild the active-provider list."""
+    def _configure(**env):
+        for k, v in env.items():
+            monkeypatch.setenv(k, v)
+        ws._PROVIDERS = ws._select_configured()
+    return _configure
 
 
 @pytest.fixture
@@ -40,18 +57,18 @@ def block_ddg(monkeypatch):
     )
 
 
-def test_empty_query_returns_error(clear_keys):
+def test_empty_query_returns_error():
     result = json.loads(search(""))
     assert "error" in result
 
 
-def test_whitespace_query_returns_error(clear_keys):
+def test_whitespace_query_returns_error():
     result = json.loads(search("   "))
     assert "error" in result
 
 
-def test_tavily_success(monkeypatch, clear_keys):
-    monkeypatch.setenv("TAVILY_API_KEY", "tk-test")
+def test_tavily_success(monkeypatch, configure):
+    configure(TAVILY_API_KEY="tk-test")
 
     calls = []
 
@@ -74,9 +91,8 @@ def test_tavily_success(monkeypatch, clear_keys):
     assert all("tavily.com" in u for u in calls)
 
 
-def test_tavily_429_falls_through_to_brave(monkeypatch, clear_keys):
-    monkeypatch.setenv("TAVILY_API_KEY", "tk-test")
-    monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "bk-test")
+def test_tavily_429_falls_through_to_brave(monkeypatch, configure):
+    configure(TAVILY_API_KEY="tk-test", BRAVE_SEARCH_API_KEY="bk-test")
 
     seen_hosts = []
 
@@ -98,11 +114,15 @@ def test_tavily_429_falls_through_to_brave(monkeypatch, clear_keys):
     assert any("brave.com" in h for h in seen_hosts)
 
 
-def test_provider_with_no_key_is_skipped(monkeypatch, clear_keys, capsys):
-    # Only Brave configured; Tavily must be skipped silently.
-    monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "bk-test")
+def test_unconfigured_provider_filtered_silently(monkeypatch, configure, capsys):
+    """Tavily lacks a key -> dropped from the active list at startup, never
+    tried, no stderr noise. Brave answers."""
+    configure(BRAVE_SEARCH_API_KEY="bk-test")
+
+    seen_hosts = []
 
     def handler(request):
+        seen_hosts.append(request.url.host)
         return httpx.Response(200, json={
             "web": {"results": [
                 {"title": "B", "url": "https://x.example/", "description": "x"},
@@ -112,15 +132,15 @@ def test_provider_with_no_key_is_skipped(monkeypatch, clear_keys, capsys):
     _mock_httpx_client(monkeypatch, handler)
     result = json.loads(search("hi"))
     assert result["provider"] == "brave"
+    assert not any("tavily.com" in h for h in seen_hosts)
 
     err = capsys.readouterr().err
-    assert "skip tavily" in err
+    assert "tavily" not in err
     assert "brave returned" in err
 
 
-def test_all_providers_fail(monkeypatch, clear_keys):
-    monkeypatch.setenv("TAVILY_API_KEY", "tk-test")
-    monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "bk-test")
+def test_all_providers_fail(monkeypatch, configure):
+    configure(TAVILY_API_KEY="tk-test", BRAVE_SEARCH_API_KEY="bk-test")
 
     def handler(request):
         if "tavily.com" in request.url.host:
@@ -142,10 +162,9 @@ def test_all_providers_fail(monkeypatch, clear_keys):
     assert any("duckduckgo" in d for d in result["details"])
 
 
-def test_empty_results_do_not_fall_through(monkeypatch, clear_keys):
+def test_empty_results_do_not_fall_through(monkeypatch, configure):
     """An empty result list is a legitimate "no matches" answer, not a failure."""
-    monkeypatch.setenv("TAVILY_API_KEY", "tk-test")
-    monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "bk-test")
+    configure(TAVILY_API_KEY="tk-test", BRAVE_SEARCH_API_KEY="bk-test")
 
     brave_called = False
 
@@ -163,8 +182,8 @@ def test_empty_results_do_not_fall_through(monkeypatch, clear_keys):
     assert brave_called is False
 
 
-def test_max_results_forwarded_to_tavily(monkeypatch, clear_keys):
-    monkeypatch.setenv("TAVILY_API_KEY", "tk-test")
+def test_max_results_forwarded_to_tavily(monkeypatch, configure):
+    configure(TAVILY_API_KEY="tk-test")
     captured = {}
 
     def handler(request):
@@ -176,7 +195,7 @@ def test_max_results_forwarded_to_tavily(monkeypatch, clear_keys):
     assert captured["body"]["max_results"] == 8
 
 
-def test_duckduckgo_used_when_no_keys(monkeypatch, clear_keys):
+def test_duckduckgo_used_when_no_keys(monkeypatch):
     class _FakeDDGS:
         def __enter__(self): return self
         def __exit__(self, *a): return False

@@ -13,7 +13,7 @@ MCP server that searches the web. Tries three providers in order, falling back a
 | `query` | string | yes | Search query. |
 | `max_results` | integer | no | Max results to return. Default 5, min 1, max 20. |
 
-**Returns:** JSON string with `provider` (which provider answered) and `results` (a list of `{title, url, snippet}`). On total failure: `{"error": "All search providers failed", "details": [...]}`.
+**Returns:** JSON string with `provider` (which provider answered) and `results` (a list of `{title, url, snippet}`). On total failure: `{"error": "All search providers failed", "details": [...]}`. If no providers were configured at startup: `{"error": "No search providers configured"}`.
 
 ## Examples
 
@@ -35,7 +35,7 @@ web_search("latest Python release notes")
 | 2 | Brave Search | `BRAVE_SEARCH_API_KEY` | General-purpose web search. |
 | 3 | DuckDuckGo | none | No key required. Last resort — `ddgs` library can be flaky. |
 
-A provider is **skipped silently** when its key is unset. A provider is **fallen through** (with a stderr line) when:
+Providers without credentials are **filtered out silently at startup** and never tried at call time. Each call only walks the configured providers. DuckDuckGo requires no API key and is therefore always considered configured, so the active list is never empty. A configured provider is **fallen through** (with a stderr line) when:
 
 - Auth is rejected (HTTP 401/403)
 - Rate-limited (HTTP 429)
@@ -51,7 +51,6 @@ An **empty result list is NOT a fallback trigger** — "no matches" is a legitim
 The fallback chain is invisible to the model. Each step is logged to **stderr** so the user running the agent can see what happened:
 
 ```
-[web_search] skip tavily: not configured
 [web_search] brave unavailable: rate limited (HTTP 429); falling back
 [web_search] duckduckgo returned 5 result(s)
 ```
@@ -62,6 +61,7 @@ The fallback chain is invisible to the model. Each step is logged to **stderr** 
 |-------|-------|
 | `"Query is required"` | Empty or whitespace-only `query`. |
 | `"All search providers failed"` (with `details`) | Every configured provider failed. The `details` list shows each provider's reason. |
+| `"No search providers configured"` | The active-provider list (built once at startup) was empty. In practice this should not happen — `DuckDuckGoProvider` is always considered configured. |
 
 ## Files
 
