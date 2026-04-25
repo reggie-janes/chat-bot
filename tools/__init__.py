@@ -7,6 +7,8 @@ from .math import OPENAI_SCHEMA as _math_schema, dispatch as _math_dispatch
 from .notes import OPENAI_SCHEMA as _notes_schema, dispatch as _notes_dispatch
 from .time import OPENAI_SCHEMA as _time_schema, dispatch as _time_dispatch
 from .weather import OPENAI_SCHEMA as _weather_schema, dispatch as _weather_dispatch
+from .web_fetch import OPENAI_SCHEMA as _web_fetch_schema, dispatch as _web_fetch_dispatch
+from .web_search import OPENAI_SCHEMA as _web_search_schema, dispatch as _web_search_dispatch
 
 TOOL_SCHEMAS: list[ChatCompletionFunctionToolParam] = [
     _calc_schema,
@@ -14,6 +16,8 @@ TOOL_SCHEMAS: list[ChatCompletionFunctionToolParam] = [
     _notes_schema,
     _time_schema,
     _weather_schema,
+    _web_fetch_schema,
+    _web_search_schema,
 ]
 
 # Keys MUST match the `function.name` field in each OPENAI_SCHEMA above —
@@ -24,4 +28,6 @@ TOOL_FUNCTIONS = {
     "manage_notes": _notes_dispatch,
     "get_current_time": _time_dispatch,
     "get_weather": _weather_dispatch,
+    "web_fetch": _web_fetch_dispatch,
+    "web_search": _web_search_dispatch,
 }

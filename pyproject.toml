@@ -4,9 +4,12 @@ version = "0.1.0"
 description = "Educational AI tool-using agent"
 requires-python = ">=3.14"
 dependencies = [
+    "ddgs",
     "fastmcp",
+    "httpx",
     "openai",
     "python-dotenv",
+    "trafilatura",
 ]
 
 [dependency-groups]
