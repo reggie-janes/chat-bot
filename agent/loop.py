@@ -4,6 +4,8 @@ from typing import Any
 
 import openai
 
+from tools.notes import render_prompt_section
+
 from .client import SYSTEM_PROMPT, create_client
 from .errors import format_api_error
 from .run import run_agent
@@ -12,6 +14,10 @@ from .run import run_agent
 def main() -> None:
     client = create_client()
     messages: list[Any] = [{"role": "system", "content": SYSTEM_PROMPT}]
+
+    # Trigger lazy eviction once at startup so any expiry notices print
+    # before the first prompt rather than mixed into the first agent reply.
+    render_prompt_section()
 
     print("Agent ready. Type 'quit' to exit.\n")
 

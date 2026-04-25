@@ -4,15 +4,15 @@ from openai.types.chat import ChatCompletionFunctionToolParam
 
 from .calculator import OPENAI_SCHEMA as _calc_schema, dispatch as _calc_dispatch
 from .math import OPENAI_SCHEMA as _math_schema, dispatch as _math_dispatch
+from .notes import OPENAI_SCHEMA as _notes_schema, dispatch as _notes_dispatch
 from .time import OPENAI_SCHEMA as _time_schema, dispatch as _time_dispatch
-from .todo import OPENAI_SCHEMA as _todo_schema, dispatch as _todo_dispatch
 from .weather import OPENAI_SCHEMA as _weather_schema, dispatch as _weather_dispatch
 
 TOOL_SCHEMAS: list[ChatCompletionFunctionToolParam] = [
     _calc_schema,
     _math_schema,
+    _notes_schema,
     _time_schema,
-    _todo_schema,
     _weather_schema,
 ]
 
@@ -21,7 +21,7 @@ TOOL_SCHEMAS: list[ChatCompletionFunctionToolParam] = [
 TOOL_FUNCTIONS = {
     "calculator": _calc_dispatch,
     "math": _math_dispatch,
+    "manage_notes": _notes_dispatch,
     "get_current_time": _time_dispatch,
-    "manage_todo": _todo_dispatch,
     "get_weather": _weather_dispatch,
 }

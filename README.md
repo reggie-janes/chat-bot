@@ -2,7 +2,7 @@
 
 An educational Python project showing how AI agents use tools. Built on OpenRouter (OpenAI-compatible API) with free Llama / Mistral / Gemma models.
 
-The agent runs an interactive chat loop where the model autonomously calls tools (calculator, clock, todo list, weather) via a ReAct-style loop. The same tools are also exposed as an MCP server for use by external MCP clients.
+The agent runs an interactive chat loop where the model autonomously calls tools (calculator, clock, persistent notes, weather) via a ReAct-style loop. The same tools are also exposed as an MCP server for use by external MCP clients.
 
 ## Prerequisites
 
@@ -45,7 +45,7 @@ Try asking the agent:
 
 - `What time is it?`
 - `What is 1234 * 5678?`
-- `Add "buy milk" to my todo list`
+- `Remember that my favourite color is blue`
 - `What's the weather in Berlin?`
 
 Type `quit` to exit.
@@ -62,8 +62,9 @@ Project internals:
 Per-tool READMEs (schema, examples, failure modes):
 
 - [tools/calculator](tools/calculator/README.md)
+- [tools/math](tools/math/README.md)
+- [tools/notes](tools/notes/README.md)
 - [tools/time](tools/time/README.md)
-- [tools/todo](tools/todo/README.md)
 - [tools/weather](tools/weather/README.md)
 
 The [docs index](docs/README.md) links all of these in one place.

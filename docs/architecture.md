@@ -17,7 +17,7 @@ A bird's-eye view of how a single user turn flows through the system.
     │                       │       uses models from models.txt
     │                       │
     │                       └──► tools/ (local Python dispatch)
-    │                               calculator, time, todo, weather
+    │                               calculator, math, notes, time, weather
     ▼
  agent/client.py        OpenAI client + MODELS + SYSTEM_PROMPT
 ```

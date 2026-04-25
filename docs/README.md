@@ -14,6 +14,7 @@ Internal documentation for the tool-using agent. Start with the [project README]
 Each tool subpackage has its own README with the tool's schema, examples, and failure modes:
 
 - [tools/calculator](../tools/calculator/README.md)
+- [tools/math](../tools/math/README.md)
+- [tools/notes](../tools/notes/README.md)
 - [tools/time](../tools/time/README.md)
-- [tools/todo](../tools/todo/README.md)
 - [tools/weather](../tools/weather/README.md)

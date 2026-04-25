@@ -52,7 +52,7 @@ uv run fastmcp run tools/server.py
   - `calculator/` — Math expression evaluator (`calculator.py`, `mcp.py`, `calculator_test.py`)
   - `math/` — Math functions: sqrt, exp, ln (`math_funcs.py`, `mcp.py`, `math_test.py`)
   - `time/` — Current date/time (`time.py`, `mcp.py`, `time_test.py`)
-  - `todo/` — In-memory todo list (`todo.py`, `mcp.py`, `todo_test.py`)
+  - `notes/` — Persistent freeform notes with optional auto-expiry; auto-injected into the system prompt every turn (`notes.py`, `mcp.py`, `notes_test.py`). Notes are stored as Markdown files in a gitignored `memory/` directory at repo root.
   - `weather/` — Current weather via Open-Meteo, no API key (`weather.py`, `mcp.py`, `weather_test.py`) — real network call that can time out or fail
   - Each subpackage's `__init__.py` re-exports `OPENAI_SCHEMA`, `dispatch`, and `mcp` from `.mcp`
   - `server.py` — FastMCP server registering all tool subpackages

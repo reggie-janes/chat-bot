@@ -7,8 +7,9 @@ import openai
 from openai import OpenAI
 
 from tools import TOOL_FUNCTIONS, TOOL_SCHEMAS
+from tools.notes import render_prompt_section
 
-from .client import MODELS
+from .client import MODELS, SYSTEM_PROMPT
 from .errors import format_api_error
 
 _FALLBACK_STATUSES = {402, 408, 429, 500, 502, 503, 504}
@@ -125,6 +126,13 @@ def run_agent(client: OpenAI, messages: list[Any]) -> str:
     final_content_parts: list[str] = []
 
     while True:
+        # Refresh notes section every iteration (not just per user turn) so a note
+        # added by a tool call is visible to the model on the very next stream.
+        notes_section = render_prompt_section()
+        messages[0] = {
+            "role": "system",
+            "content": SYSTEM_PROMPT + (f"\n\n{notes_section}" if notes_section else ""),
+        }
         content_parts, tool_calls = _stream_with_fallback(client, messages)
         final_content_parts.extend(content_parts)
 
