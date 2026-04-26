@@ -94,10 +94,17 @@ def run_agent(client: OpenAI, messages: list[Any]) -> str:
         # Time is seeded/bumped once per user turn in loop.py — here we just render.
         sections = [s for s in (render_time_section(), render_notes_section()) if s]
         extras = "\n\n".join(sections)
-        messages[0] = {
+        sys_msg = {
             "role": "system",
             "content": SYSTEM_PROMPT + (f"\n\n{extras}" if extras else ""),
         }
+        # Tolerate callers that pass an empty list or forget the seed system
+        # message — refresh in place when present, prepend otherwise — so a
+        # caller bug surfaces as a sensible reply rather than IndexError.
+        if messages and messages[0].get("role") == "system":
+            messages[0] = sys_msg
+        else:
+            messages.insert(0, sys_msg)
         content_parts, tool_calls = _stream_with_fallback(client, messages)
         final_content_parts.extend(content_parts)
 

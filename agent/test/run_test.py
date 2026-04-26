@@ -88,6 +88,31 @@ def test_execute_tool_that_raises_returns_error(capsys, monkeypatch):
     assert "network exploded" in data["error"]
 
 
+def test_run_agent_inserts_system_message_when_missing(monkeypatch):
+    monkeypatch.setattr(run_module, "_stream_with_fallback", lambda c, m: ([" hi"], {}))
+    monkeypatch.setattr(run_module, "render_time_section", lambda: "")
+    monkeypatch.setattr(run_module, "render_notes_section", lambda: "")
+
+    messages: list = []
+    reply = run_module.run_agent(object(), messages)
+
+    assert reply == " hi"
+    assert messages[0]["role"] == "system"
+
+
+def test_run_agent_refreshes_existing_system_message(monkeypatch):
+    monkeypatch.setattr(run_module, "_stream_with_fallback", lambda c, m: ([], {}))
+    monkeypatch.setattr(run_module, "render_time_section", lambda: "TIME")
+    monkeypatch.setattr(run_module, "render_notes_section", lambda: "")
+
+    messages: list = [{"role": "system", "content": "stale"}]
+    run_module.run_agent(object(), messages)
+
+    assert len(messages) == 1
+    assert messages[0]["role"] == "system"
+    assert "TIME" in messages[0]["content"]
+
+
 def test_fallback_retries_on_pre_stream_rate_limit(monkeypatch, capsys):
     monkeypatch.setattr(run_module, "CHAT_MODELS", ["model-a", "model-b"])
 
