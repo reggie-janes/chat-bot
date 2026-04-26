@@ -159,6 +159,33 @@ def test_eviction_failure_warns_once_to_stderr(_isolated_notes_dir, monkeypatch,
     monkeypatch.setattr(notes_module.Path, "unlink", real_unlink)
 
 
+def test_load_active_notes_blocks_on_concurrent_lock(_isolated_notes_dir):
+    # Hold the dir lock from a separate fd; the loader must wait, proving
+    # the load/evict path is actually serialised across processes.
+    import fcntl
+    import threading
+    import time
+
+    manage_notes("add", body="hello")
+    lock_path = _isolated_notes_dir / ".lock"
+    with open(lock_path, "a") as holder:
+        fcntl.flock(holder.fileno(), fcntl.LOCK_EX)
+
+        finished = threading.Event()
+
+        def loader():
+            json.loads(manage_notes("list"))
+            finished.set()
+
+        t = threading.Thread(target=loader)
+        t.start()
+        time.sleep(0.05)
+        assert not finished.is_set()
+        fcntl.flock(holder.fileno(), fcntl.LOCK_UN)
+        t.join(timeout=1.0)
+        assert finished.is_set()
+
+
 def test_render_empty_returns_blank():
     assert render_prompt_section() == ""
 

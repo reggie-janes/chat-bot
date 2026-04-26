@@ -5,10 +5,12 @@ frontmatter block holding metadata. Filenames are `<id>_<slug>.md` where the
 8-hex-char id is the only thing used for lookup; the slug is cosmetic.
 """
 
+import fcntl
 import json
 import re
 import secrets
 import sys
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterator
@@ -28,6 +30,23 @@ _DURATION_UNITS = {
 # Files we've already complained about being unable to evict — keeps the
 # diagnostic from spamming once per turn for the same stuck file.
 _EVICT_WARNED: set[str] = set()
+
+
+@contextmanager
+def _locked_notes_dir():
+    """Hold an exclusive flock on memory/.lock for the body of the with block.
+
+    Serialises load/evict and write paths against another agent process or an
+    external editor mutating memory/. Caller must ensure NOTES_DIR exists.
+    Held only across the brief filesystem ops, never while talking to the API.
+    """
+    lock_path = NOTES_DIR / ".lock"
+    with open(lock_path, "a") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
 def _now() -> datetime:
@@ -117,47 +136,54 @@ def _find_by_id(note_id: str) -> Path | None:
 
 
 def _load_active_notes() -> list[dict]:
-    """Read all note files, evicting any whose `expires_at` has passed."""
+    """Read all note files, evicting any whose `expires_at` has passed.
+
+    Wrapped in a directory-wide flock so concurrent agent processes (or an
+    external editor) can't observe a half-evicted state.
+    """
+    if not NOTES_DIR.exists():
+        return []
     notes: list[dict] = []
     now = _now()
-    for path in _iter_note_files():
-        try:
-            meta, body = _read_frontmatter(path)
-        except (ValueError, OSError) as e:
-            print(f"[notes] skipping malformed file {path.name}: {e}")
-            continue
-        expires_at_raw = meta.get("expires_at", "")
-        expires_at = None
-        if expires_at_raw:
+    with _locked_notes_dir():
+        for path in _iter_note_files():
             try:
-                expires_at = _parse_iso(expires_at_raw)
-            except ValueError:
-                print(f"[notes] skipping {path.name}: bad expires_at {expires_at_raw!r}")
+                meta, body = _read_frontmatter(path)
+            except (ValueError, OSError) as e:
+                print(f"[notes] skipping malformed file {path.name}: {e}")
                 continue
-            if expires_at < now:
+            expires_at_raw = meta.get("expires_at", "")
+            expires_at = None
+            if expires_at_raw:
                 try:
-                    path.unlink()
-                except OSError as exc:
-                    if path.name not in _EVICT_WARNED:
-                        _EVICT_WARNED.add(path.name)
-                        print(
-                            f"[notes] failed to evict {path.name}: {exc}",
-                            file=sys.stderr,
-                        )
-                else:
-                    _EVICT_WARNED.discard(path.name)
-                    label = meta.get("slug", "") or meta.get("id", "?")
-                    print(f"[notes] expired note {label!r} removed")
-                continue
-        notes.append(
-            {
-                "id": meta.get("id", ""),
-                "slug": meta.get("slug", ""),
-                "body": body,
-                "created_at": meta.get("created_at", ""),
-                "expires_at": expires_at_raw or None,
-            }
-        )
+                    expires_at = _parse_iso(expires_at_raw)
+                except ValueError:
+                    print(f"[notes] skipping {path.name}: bad expires_at {expires_at_raw!r}")
+                    continue
+                if expires_at < now:
+                    try:
+                        path.unlink()
+                    except OSError as exc:
+                        if path.name not in _EVICT_WARNED:
+                            _EVICT_WARNED.add(path.name)
+                            print(
+                                f"[notes] failed to evict {path.name}: {exc}",
+                                file=sys.stderr,
+                            )
+                    else:
+                        _EVICT_WARNED.discard(path.name)
+                        label = meta.get("slug", "") or meta.get("id", "?")
+                        print(f"[notes] expired note {label!r} removed")
+                    continue
+            notes.append(
+                {
+                    "id": meta.get("id", ""),
+                    "slug": meta.get("slug", ""),
+                    "body": body,
+                    "created_at": meta.get("created_at", ""),
+                    "expires_at": expires_at_raw or None,
+                }
+            )
     notes.sort(key=lambda n: n["created_at"])
     return notes
 
@@ -189,7 +215,8 @@ def manage_notes(
             }
             if exp is not None:
                 meta["expires_at"] = exp.isoformat()
-            _write_frontmatter(NOTES_DIR / filename, meta, body)
+            with _locked_notes_dir():
+                _write_frontmatter(NOTES_DIR / filename, meta, body)
             return json.dumps(
                 {
                     "status": "added",
@@ -203,13 +230,16 @@ def manage_notes(
         case "remove":
             if not note_id:
                 return json.dumps({"error": "note_id is required for 'remove'"})
-            path = _find_by_id(note_id)
-            if path is None:
+            if not NOTES_DIR.exists():
                 return json.dumps({"error": f"Note {note_id!r} not found"})
-            try:
-                path.unlink()
-            except OSError as e:
-                return json.dumps({"error": f"Could not delete {path.name}: {e}"})
+            with _locked_notes_dir():
+                path = _find_by_id(note_id)
+                if path is None:
+                    return json.dumps({"error": f"Note {note_id!r} not found"})
+                try:
+                    path.unlink()
+                except OSError as e:
+                    return json.dumps({"error": f"Could not delete {path.name}: {e}"})
             return json.dumps({"status": "removed", "id": note_id})
         case _:
             return json.dumps(
