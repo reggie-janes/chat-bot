@@ -67,7 +67,10 @@ def execute_tool_call(tc: dict) -> str:
     except json.JSONDecodeError:
         args = {}
 
-    func = TOOL_FUNCTIONS.get(name)
+    # Smaller free-tier models occasionally capitalise the tool name
+    # (`Calculator`, `WEATHER`). Fall back to a case-insensitive lookup so
+    # the call still dispatches instead of returning "Unknown tool".
+    func = TOOL_FUNCTIONS.get(name) or TOOL_FUNCTIONS.get(name.lower())
     if func is None:
         result = json.dumps({"error": f"Unknown tool: {name}"})
     else:

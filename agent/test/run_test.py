@@ -62,6 +62,13 @@ def test_execute_unknown_tool_returns_error(capsys):
     assert json.loads(result) == {"error": "Unknown tool: nope"}
 
 
+def test_execute_tool_name_is_case_insensitive(capsys):
+    result = execute_tool_call(
+        {"id": "1", "name": "Calculator", "arguments": '{"expression": "2 + 3"}'}
+    )
+    assert json.loads(result) == {"result": 5}
+
+
 def test_execute_truncates_long_results_in_display(capsys):
     long_expr = " + ".join(["1"] * 300)
     execute_tool_call({"id": "1", "name": "calculator", "arguments": json.dumps({"expression": long_expr})})
