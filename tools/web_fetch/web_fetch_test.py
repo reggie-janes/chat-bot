@@ -107,6 +107,20 @@ def test_unextractable_content(monkeypatch):
     assert "extract" in result["error"].lower()
 
 
+def test_pdf_content_type_rejected(monkeypatch):
+    def handler(request):
+        return httpx.Response(
+            200,
+            content=b"%PDF-1.4 fake pdf bytes",
+            headers={"content-type": "application/pdf"},
+        )
+
+    _mock_httpx_client(monkeypatch, handler)
+    result = json.loads(fetch("https://example.com/file.pdf"))
+    assert "error" in result
+    assert "application/pdf" in result["error"]
+
+
 def test_output_truncated(monkeypatch):
     long_paragraph = "lorem ipsum dolor sit amet " * 5000
     big_html = f"<html><head><title>Big</title></head><body><article><p>{long_paragraph}</p></article></body></html>"

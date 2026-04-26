@@ -30,6 +30,7 @@ def fetch(url: str) -> str:
         ) as client:
             resp = client.get(url)
             resp.raise_for_status()
+            content_type = resp.headers.get("content-type", "").split(";", 1)[0].strip().lower()
             html = resp.content[:_MAX_BYTES]
             final_url = str(resp.url)
     except httpx.TimeoutException:
@@ -38,6 +39,9 @@ def fetch(url: str) -> str:
         return json.dumps({"error": f"HTTP {e.response.status_code}"})
     except httpx.HTTPError as e:
         return json.dumps({"error": f"Network error: {type(e).__name__}"})
+
+    if content_type and not (content_type.startswith("text/") or "html" in content_type or "xml" in content_type):
+        return json.dumps({"error": f"Unsupported content type: {content_type} (web_fetch only handles HTML pages)"})
 
     content = trafilatura.extract(
         html,

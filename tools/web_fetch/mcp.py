@@ -5,7 +5,7 @@ from .web_fetch import fetch
 
 mcp = FastMCP("web_fetch")
 
-DESCRIPTION = "Fetch a single URL and return its main-body content as Markdown (nav, ads, and footers are stripped). Use this when you already know the URL you want to read. Network call may be slow or fail."
+DESCRIPTION = "Fetch a single URL and return its main-body content as Markdown (nav, ads, and footers are stripped). HTML pages only — PDFs and other binary formats are not supported. Use this when you already know the URL you want to read. Network call may be slow or fail."
 
 
 @mcp.tool(description=DESCRIPTION)
