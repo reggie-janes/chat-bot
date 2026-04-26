@@ -3,19 +3,15 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from . import notes as notes_module
-from .notes import (
-    _find_by_id,
-    _parse_duration,
-    _slugify,
-    manage_notes,
-    render_prompt_section,
-)
+from . import parsing, storage
+from .notes import manage_notes, render_prompt_section
+from .parsing import _parse_duration, _slugify
+from .storage import _find_by_id
 
 
 @pytest.fixture(autouse=True)
 def _isolated_notes_dir(tmp_path, monkeypatch):
-    monkeypatch.setattr(notes_module, "NOTES_DIR", tmp_path)
+    monkeypatch.setattr(storage, "NOTES_DIR", tmp_path)
     return tmp_path
 
 
@@ -115,13 +111,13 @@ def test_expires_in_and_expires_at_together_returns_error():
 
 def test_expired_note_is_evicted_on_list(_isolated_notes_dir, monkeypatch, capsys):
     fixed_now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
-    monkeypatch.setattr(notes_module, "_now", lambda: fixed_now)
+    monkeypatch.setattr(parsing, "_now", lambda: fixed_now)
     manage_notes("add", body="ephemeral", expires_in="1h")
     assert len(list(_isolated_notes_dir.glob("*.md"))) == 1
     capsys.readouterr()
 
     monkeypatch.setattr(
-        notes_module, "_now", lambda: fixed_now + timedelta(hours=2)
+        parsing, "_now", lambda: fixed_now + timedelta(hours=2)
     )
     result = json.loads(manage_notes("list"))
     assert result == {"notes": []}
@@ -133,21 +129,21 @@ def test_expired_note_is_evicted_on_list(_isolated_notes_dir, monkeypatch, capsy
 
 def test_eviction_failure_warns_once_to_stderr(_isolated_notes_dir, monkeypatch, capsys):
     fixed_now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
-    monkeypatch.setattr(notes_module, "_now", lambda: fixed_now)
+    monkeypatch.setattr(parsing, "_now", lambda: fixed_now)
     manage_notes("add", body="ephemeral", expires_in="1h")
-    monkeypatch.setattr(notes_module, "_EVICT_WARNED", set())
+    monkeypatch.setattr(storage, "_EVICT_WARNED", set())
     capsys.readouterr()
 
     monkeypatch.setattr(
-        notes_module, "_now", lambda: fixed_now + timedelta(hours=2)
+        parsing, "_now", lambda: fixed_now + timedelta(hours=2)
     )
 
-    real_unlink = notes_module.Path.unlink
+    real_unlink = storage.Path.unlink
 
     def boom(self, *a, **kw):
         raise PermissionError("read-only fs")
 
-    monkeypatch.setattr(notes_module.Path, "unlink", boom)
+    monkeypatch.setattr(storage.Path, "unlink", boom)
 
     json.loads(manage_notes("list"))
     json.loads(manage_notes("list"))
@@ -156,7 +152,7 @@ def test_eviction_failure_warns_once_to_stderr(_isolated_notes_dir, monkeypatch,
     assert err.count("failed to evict") == 1
     assert "read-only fs" in err
 
-    monkeypatch.setattr(notes_module.Path, "unlink", real_unlink)
+    monkeypatch.setattr(storage.Path, "unlink", real_unlink)
 
 
 def test_load_active_notes_blocks_on_concurrent_lock(_isolated_notes_dir):
