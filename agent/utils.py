@@ -1,5 +1,7 @@
 """Shared helpers for the agent: API error formatting, fallback detection, stream consumption."""
 
+import sys
+
 import openai
 
 _FALLBACK_STATUSES = {402, 408, 429, 500, 502, 503, 504}
@@ -32,9 +34,14 @@ def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
     content_parts: list[str] = []
     tool_calls: dict[int, dict] = {}
     printed_prefix = False
+    empty_chunks = 0
 
     for chunk in stream:
         if not chunk.choices:
+            # OpenRouter providers occasionally emit chunks with no choices
+            # (usage-only frames, keepalives). Routine on its own — only
+            # worth flagging if the whole stream is like this (see below).
+            empty_chunks += 1
             continue
         delta = chunk.choices[0].delta
 
@@ -62,6 +69,15 @@ def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
 
     if printed_prefix:
         print()
+
+    # If the stream produced nothing usable but did contain empty-choice
+    # chunks, the user just saw the agent "freeze". Surface a diagnostic
+    # so it's not silent.
+    if not content_parts and not tool_calls and empty_chunks:
+        print(
+            f"[stream] received {empty_chunks} chunk(s) with no choices and no content",
+            file=sys.stderr,
+        )
 
     # OpenAI requires assistant.tool_calls[].id to match the tool message's
     # tool_call_id. Some smaller models occasionally drop the id mid-stream;

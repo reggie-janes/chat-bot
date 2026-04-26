@@ -72,3 +72,24 @@ def test_consume_stream_accepts_tool_call_with_id(capsys):
     content, tool_calls = _consume_stream(stream)
     assert content == []
     assert tool_calls == {0: {"id": "call_1", "name": "calculator", "arguments": '{"expression": "1"}'}}
+
+
+def test_consume_stream_warns_when_only_empty_chunks(capsys):
+    # Provider emits nothing but choices=[] frames — the user-visible symptom
+    # is the agent freezing with no content. We should leave a diagnostic.
+    empty = SimpleNamespace(choices=[])
+    content, tool_calls = _consume_stream([empty, empty, empty])
+    assert content == []
+    assert tool_calls == {}
+    err = capsys.readouterr().err
+    assert "3 chunk(s) with no choices" in err
+
+
+def test_consume_stream_silent_when_empty_chunks_mixed_with_content(capsys):
+    empty = SimpleNamespace(choices=[])
+    content_chunk = SimpleNamespace(
+        choices=[SimpleNamespace(delta=SimpleNamespace(content="hi", tool_calls=None))]
+    )
+    content, _ = _consume_stream([empty, content_chunk, empty])
+    assert content == ["hi"]
+    assert capsys.readouterr().err == ""
