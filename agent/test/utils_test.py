@@ -1,7 +1,10 @@
+from types import SimpleNamespace
+
 import httpx
 import openai
+import pytest
 
-from ..utils import format_api_error
+from ..utils import _consume_stream, format_api_error
 
 
 def _fake_response() -> httpx.Response:
@@ -44,3 +47,28 @@ def test_generic_error_falls_back_to_message():
         message = "boom"
 
     assert format_api_error(Dummy()) == "API error: boom"
+
+
+def _tool_chunk(index, *, id=None, name=None, arguments=None):
+    fn = SimpleNamespace(name=name, arguments=arguments) if (name or arguments) else None
+    tc = SimpleNamespace(index=index, id=id, function=fn)
+    delta = SimpleNamespace(content=None, tool_calls=[tc])
+    return SimpleNamespace(choices=[SimpleNamespace(delta=delta)])
+
+
+def test_consume_stream_raises_when_tool_call_id_missing(capsys):
+    # Stream emits the function name + arguments but never an id — some
+    # smaller models do this under load.
+    stream = [_tool_chunk(0, name="calculator", arguments='{"expression": "1"}')]
+    with pytest.raises(ValueError, match="missing id"):
+        _consume_stream(stream)
+
+
+def test_consume_stream_accepts_tool_call_with_id(capsys):
+    stream = [
+        _tool_chunk(0, id="call_1", name="calculator"),
+        _tool_chunk(0, arguments='{"expression": "1"}'),
+    ]
+    content, tool_calls = _consume_stream(stream)
+    assert content == []
+    assert tool_calls == {0: {"id": "call_1", "name": "calculator", "arguments": '{"expression": "1"}'}}

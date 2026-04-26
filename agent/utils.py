@@ -63,4 +63,14 @@ def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
     if printed_prefix:
         print()
 
+    # OpenAI requires assistant.tool_calls[].id to match the tool message's
+    # tool_call_id. Some smaller models occasionally drop the id mid-stream;
+    # raise here so the next turn's API call doesn't fail with a confusing
+    # "no matching call" error after we've already executed the tool.
+    for idx, tc in tool_calls.items():
+        if not tc["id"]:
+            raise ValueError(
+                f"tool call at index {idx} missing id (name={tc['name']!r})"
+            )
+
     return content_parts, tool_calls
