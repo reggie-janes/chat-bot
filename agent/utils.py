@@ -60,6 +60,16 @@ def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
                 idx = tc_delta.index if tc_delta.index is not None else 0
                 slot = tool_calls.setdefault(idx, {"id": "", "name": "", "arguments": ""})
                 if tc_delta.id:
+                    # Two parallel calls can land in the same slot if a provider
+                    # ships them with index=None or resets index per chunk.
+                    # Detect by id divergence — we can't recover the lost call,
+                    # but failing loud beats sending a Frankenstein tool_call.
+                    if slot["id"] and slot["id"] != tc_delta.id:
+                        raise ValueError(
+                            f"tool-call slot {idx} received conflicting ids "
+                            f"({slot['id']!r} then {tc_delta.id!r}); "
+                            "two calls likely collapsed into one slot"
+                        )
                     slot["id"] = tc_delta.id
                 if tc_delta.function:
                     if tc_delta.function.name:

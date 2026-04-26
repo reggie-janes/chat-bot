@@ -64,6 +64,17 @@ def test_consume_stream_raises_when_tool_call_id_missing(capsys):
         _consume_stream(stream)
 
 
+def test_consume_stream_raises_on_conflicting_ids_in_same_slot(capsys):
+    # Provider buggily ships two parallel calls with the same index — second
+    # call's id arrives where the first call's id already lives.
+    stream = [
+        _tool_chunk(0, id="call_a", name="calculator"),
+        _tool_chunk(0, id="call_b", name="calculator"),
+    ]
+    with pytest.raises(ValueError, match="conflicting ids"):
+        _consume_stream(stream)
+
+
 def test_consume_stream_accepts_tool_call_with_id(capsys):
     stream = [
         _tool_chunk(0, id="call_1", name="calculator"),
