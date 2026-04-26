@@ -2,7 +2,7 @@
 # fallbacks when earlier models return rate-limit (429) or quota (402) errors.
 # All must support OpenAI-compatible tool-calling.
 
-minimax/minimax-m2.5:free
+#minimax/minimax-m2.5:free
 nvidia/nemotron-3-super-120b-a12b:free
 nvidia/nemotron-3-nano-30b-a3b:free
 google/gemma-4-31b-it:free
