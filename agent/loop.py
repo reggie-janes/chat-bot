@@ -7,6 +7,7 @@ import openai
 
 from commands import COMMANDS
 from tools.notes import render_prompt_section
+from tools.time import refresh_session_time
 
 from .client import SYSTEM_PROMPT, create_client
 from .errors import format_api_error
@@ -50,6 +51,9 @@ def main() -> None:
                 cmd(messages, args.strip())
             continue
 
+        # Seed/refresh the injected session timestamp once per user turn (not
+        # per run_agent iteration, so tool loops don't churn the prompt).
+        refresh_session_time()
         messages.append({"role": "user", "content": user_input, "_ts": _now()})
         # `turn_start` points one past the user message we just appended.
         # `turn_start - 1` is its index, so rolling back with

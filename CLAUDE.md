@@ -53,7 +53,7 @@ uv run fastmcp run tools/server.py
 - **tools/** — Tool package. Each tool lives in its own subpackage with three files: implementation, `mcp.py` (FastMCP wrapper + OpenAI schema + dispatch), and tests. Named `tools/` (not `mcp/`) to avoid shadowing the `mcp` PyPI package that fastmcp depends on.
   - `calculator/` — Math expression evaluator (`calculator.py`, `mcp.py`, `calculator_test.py`)
   - `math/` — Math functions: sqrt, exp, ln (`math_funcs.py`, `mcp.py`, `math_test.py`)
-  - `time/` — Current date/time (`time.py`, `mcp.py`, `time_test.py`)
+  - `time/` — Current date/time (`time.py`, `mcp.py`, `time_test.py`). Also exposes `refresh_session_time()` and `render_prompt_section()`: a session timestamp is auto-injected into the system prompt every turn (seeded on first user turn, bumped with a "earlier timestamps are stale" notice once it goes >1h old) so the model has temporal context without needing to call the tool.
   - `notes/` — Persistent freeform notes with optional auto-expiry; auto-injected into the system prompt every turn (`notes.py`, `mcp.py`, `notes_test.py`). Notes are stored as Markdown files in a gitignored `memory/` directory at repo root.
   - `weather/` — Current weather via Open-Meteo, no API key (`weather.py`, `mcp.py`, `weather_test.py`) — real network call that can time out or fail
   - Each subpackage's `__init__.py` re-exports `OPENAI_SCHEMA`, `dispatch`, and `mcp` from `.mcp`

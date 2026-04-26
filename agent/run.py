@@ -8,7 +8,8 @@ import openai
 from openai import OpenAI
 
 from tools import TOOL_FUNCTIONS, TOOL_SCHEMAS
-from tools.notes import render_prompt_section
+from tools.notes import render_prompt_section as render_notes_section
+from tools.time import render_prompt_section as render_time_section
 
 from .client import CHAT_MODELS, SYSTEM_PROMPT
 from .errors import format_api_error
@@ -132,10 +133,12 @@ def run_agent(client: OpenAI, messages: list[Any]) -> str:
     while True:
         # Refresh notes section every iteration (not just per user turn) so a note
         # added by a tool call is visible to the model on the very next stream.
-        notes_section = render_prompt_section()
+        # Time is seeded/bumped once per user turn in loop.py — here we just render.
+        sections = [s for s in (render_time_section(), render_notes_section()) if s]
+        extras = "\n\n".join(sections)
         messages[0] = {
             "role": "system",
-            "content": SYSTEM_PROMPT + (f"\n\n{notes_section}" if notes_section else ""),
+            "content": SYSTEM_PROMPT + (f"\n\n{extras}" if extras else ""),
         }
         content_parts, tool_calls = _stream_with_fallback(client, messages)
         final_content_parts.extend(content_parts)
