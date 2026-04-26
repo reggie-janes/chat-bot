@@ -55,28 +55,26 @@ def main() -> None:
         # Seed/refresh the injected session timestamp once per user turn (not
         # per run_agent iteration, so tool loops don't churn the prompt).
         refresh_session_time()
-        messages.append({"role": "user", "content": user_input, "_ts": _now()})
-        # `turn_start` points one past the user message we just appended.
-        # `turn_start - 1` is its index, so rolling back with
-        # `del messages[turn_start - 1 :]` discards the user message AND any
-        # partial assistant/tool messages `run_agent` added before failing —
-        # leaving history in a clean, resendable state.
+        # Capture the index BEFORE appending so rollback is `del messages[turn_start:]`
+        # without off-by-one math — drops the user message AND anything run_agent
+        # added before failing, leaving history in a clean, resendable state.
         turn_start = len(messages)
+        messages.append({"role": "user", "content": user_input, "_ts": _now()})
         try:
             reply = run_agent(client, messages)
         except openai.OpenAIError as e:
-            del messages[turn_start - 1 :]
+            del messages[turn_start:]
             print(f"[!] {format_api_error(e)}\n")
             continue
         except KeyboardInterrupt:
-            del messages[turn_start - 1 :]
+            del messages[turn_start:]
             print("\n[interrupted]\n")
             continue
         except Exception as e:
             # Catch-all so a tool bug or unexpected SDK error doesn't kill
             # the REPL with half-applied state. KeyboardInterrupt / SystemExit
             # are BaseException and still propagate.
-            del messages[turn_start - 1 :]
+            del messages[turn_start:]
             print(f"[!] {type(e).__name__}: {e}")
             traceback.print_exc()
             print()
