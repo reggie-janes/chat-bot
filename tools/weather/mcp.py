@@ -5,10 +5,11 @@ from .weather import get_weather
 
 mcp = FastMCP("weather")
 
+DESCRIPTION = "Get current weather for a city (temperature in °C, wind speed in km/h, conditions). Uses Open-Meteo; network call may be slow or fail."
 
-@mcp.tool()
+
+@mcp.tool(description=DESCRIPTION)
 def get_weather_tool(city: str) -> str:
-    """Get current weather for a city (temperature in °C, wind, conditions). Network call — may be slow or fail."""
     return get_weather(city)
 
 
@@ -16,7 +17,7 @@ OPENAI_SCHEMA: ChatCompletionFunctionToolParam = {
     "type": "function",
     "function": {
         "name": "get_weather",
-        "description": "Get current weather for a city (temperature in °C, wind speed in km/h, conditions). Uses Open-Meteo; network call may be slow or fail.",
+        "description": DESCRIPTION,
         "parameters": {
             "type": "object",
             "properties": {

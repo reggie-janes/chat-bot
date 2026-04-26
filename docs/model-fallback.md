@@ -2,15 +2,21 @@
 
 Free OpenRouter models frequently return rate-limit (429) or quota (402) errors. To keep the REPL usable, the agent reads an ordered list of models and walks down it when a model fails.
 
-## `models.txt`
+## `models/`
+
+Two files, one per role:
+
+- `models/chat.txt` — main agent fallback chain (must support OpenAI-compatible tool calling). Exposed as `agent.client.CHAT_MODELS`.
+- `models/summarize.txt` — summariser fallback chain used by `tools/web_research`. Tool calling is not required. Exposed as `agent.client.SUMMARIZE_MODELS`.
+
+Both files share the same format:
 
 - One model ID per line.
 - `#` starts a comment (whole-line or trailing).
 - Blank lines are ignored.
 - The **first** line is the preferred model. Later lines are fallbacks, tried in order.
-- All listed models must support OpenAI-compatible tool calling.
 
-Loaded by `agent/client.py` → `load_models(path)`. If the file is missing or contains no model IDs, the process exits with a clear error.
+Loaded by `agent/client.py` → `load_models(path)`. If a file is missing or contains no model IDs, the process exits with a clear error.
 
 ## Which errors trigger a fallback
 
@@ -54,11 +60,11 @@ This matters because otherwise the on-screen text would just stop mid-sentence w
 
 ## When every model fails
 
-If every model in `models.txt` raises a retryable error, the last error is re-raised. It's caught in `agent/loop.py`, the user's turn is rolled back (including any partial tool messages), and `format_api_error` prints a human-readable line.
+If every model in `models/chat.txt` raises a retryable error, the last error is re-raised. It's caught in `agent/loop.py`, the user's turn is rolled back (including any partial tool messages), and `format_api_error` prints a human-readable line.
 
 ## Tuning
 
-To change which models are tried, edit `models.txt`. The most common changes:
+To change which models are tried, edit `models/chat.txt` (or `models/summarize.txt` for the `web_research` summariser). The most common changes:
 
 - **Prefer a different model:** move it to the top.
 - **Disable a model temporarily:** prefix the line with `#`.

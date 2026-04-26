@@ -2,9 +2,10 @@
 answer drawn from multiple pages, instead of dumping raw page text into the
 agent's message history.
 
-The summariser uses the same `models.txt` fallback chain as the main agent
-(`agent.client.MODELS`). If every model fails, the tool surfaces the error
-along with the search-result snippets so the calling agent can still recover.
+The summariser uses the `models/summarize.txt` fallback chain
+(`agent.client.SUMMARIZE_MODELS`), separate from the main agent's chat models.
+If every model fails, the tool surfaces the error along with the search-result
+snippets so the calling agent can still recover.
 """
 
 import json
@@ -23,8 +24,8 @@ from tools.web_search.web_search import search
 # is still mid-execution when we'd try to load `agent`. Wrapping the imports
 # in functions defers them until `_summarise` actually runs.
 def _get_models() -> list[str]:
-    from agent.client import MODELS
-    return MODELS
+    from agent.client import SUMMARIZE_MODELS
+    return SUMMARIZE_MODELS
 
 
 def _get_client():

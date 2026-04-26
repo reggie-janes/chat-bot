@@ -10,7 +10,7 @@ from openai import OpenAI
 from tools import TOOL_FUNCTIONS, TOOL_SCHEMAS
 from tools.notes import render_prompt_section
 
-from .client import MODELS, SYSTEM_PROMPT
+from .client import CHAT_MODELS, SYSTEM_PROMPT
 from .errors import format_api_error
 
 _FALLBACK_STATUSES = {402, 408, 429, 500, 502, 503, 504}
@@ -62,7 +62,7 @@ def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
 def _stream_with_fallback(
     client: OpenAI, messages: list[Any]
 ) -> tuple[list[str], dict[int, dict]]:
-    """Try each model in MODELS in order; return the first success.
+    """Try each model in CHAT_MODELS in order; return the first success.
 
     Pre-stream errors (raised by create()) swap silently to the next model.
     Mid-stream errors (raised while iterating chunks) also fall back, but
@@ -75,7 +75,7 @@ def _stream_with_fallback(
     # may reject unknown fields. Local-only keys are conventionally underscored.
     api_messages = [{k: v for k, v in m.items() if not k.startswith("_")} for m in messages]
     last_error: openai.APIStatusError | None = None
-    for i, model in enumerate(MODELS):
+    for i, model in enumerate(CHAT_MODELS):
         try:
             with client.chat.completions.create(
                 model=model,
@@ -88,7 +88,7 @@ def _stream_with_fallback(
             if not _should_fallback(e):
                 raise
             last_error = e
-            next_model = MODELS[i + 1] if i + 1 < len(MODELS) else None
+            next_model = CHAT_MODELS[i + 1] if i + 1 < len(CHAT_MODELS) else None
             if next_model:
                 print(f"\n[!] {model}: {format_api_error(e)} — switching to {next_model}")
     assert last_error is not None

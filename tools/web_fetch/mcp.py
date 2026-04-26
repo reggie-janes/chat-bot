@@ -5,10 +5,11 @@ from .web_fetch import fetch
 
 mcp = FastMCP("web_fetch")
 
+DESCRIPTION = "Fetch a single URL and return its main-body content as Markdown (nav, ads, and footers are stripped). Use this when you already know the URL you want to read. Network call may be slow or fail."
 
-@mcp.tool()
+
+@mcp.tool(description=DESCRIPTION)
 def web_fetch_tool(url: str) -> str:
-    """Fetch a web page and return its main-body content as Markdown. Network call — may be slow or fail."""
     return fetch(url)
 
 
@@ -16,7 +17,7 @@ OPENAI_SCHEMA: ChatCompletionFunctionToolParam = {
     "type": "function",
     "function": {
         "name": "web_fetch",
-        "description": "Fetch a single URL and return its main-body content as Markdown (nav, ads, and footers are stripped). Use this when you already know the URL you want to read. Network call may be slow or fail.",
+        "description": DESCRIPTION,
         "parameters": {
             "type": "object",
             "properties": {

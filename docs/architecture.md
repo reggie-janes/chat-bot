@@ -14,12 +14,12 @@ A bird's-eye view of how a single user turn flows through the system.
  agent/run.py           One agent turn: stream + execute tool calls, loop
     │                       │
     │                       ├──► OpenRouter (OpenAI-compatible API)
-    │                       │       uses models from models.txt
+    │                       │       uses models from models/chat.txt
     │                       │
     │                       └──► tools/ (local Python dispatch)
     │                               calculator, math, notes, time, weather
     ▼
- agent/client.py        OpenAI client + MODELS + SYSTEM_PROMPT
+ agent/client.py        OpenAI client + CHAT_MODELS + SUMMARIZE_MODELS + SYSTEM_PROMPT
 ```
 
 The same tool package is also exposed as a standalone MCP server via `tools/server.py`, so the tools can be consumed by external MCP clients (e.g. Claude Desktop) — see [tools.md](tools.md).
@@ -29,7 +29,7 @@ The same tool package is also exposed as a standalone MCP server via `tools/serv
 1. `agent.loop.main()` reads a line from stdin and appends `{"role": "user", ...}` to the conversation history.
 2. It calls `run_agent(client, messages)` from `agent.run`.
 3. `run_agent` enters a loop:
-   1. `_stream_with_fallback` sends the messages + tool schemas to OpenRouter using `stream=True`. If the first model in `models.txt` returns a retryable error, it walks the list (see [model-fallback.md](model-fallback.md)).
+   1. `_stream_with_fallback` sends the messages + tool schemas to OpenRouter using `stream=True`. If the first model in `models/chat.txt` returns a retryable error, it walks the list (see [model-fallback.md](model-fallback.md)).
    2. `_consume_stream` prints streamed text tokens as they arrive and accumulates any streamed tool-call fragments into a dict keyed by tool-call index.
    3. If no tool calls were requested, the accumulated text is returned — that's the final assistant reply.
    4. Otherwise, the assistant message (with `tool_calls`) is appended to history, each tool call is dispatched locally via `execute_tool_call`, the result is appended as a `role: "tool"` message, and the loop repeats.

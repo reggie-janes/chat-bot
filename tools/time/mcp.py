@@ -5,10 +5,11 @@ from .time import get_current_time
 
 mcp = FastMCP("time")
 
+DESCRIPTION = "Get the current local date, time, and UTC offset (e.g. UTC+1:30, UTC-2)."
 
-@mcp.tool()
+
+@mcp.tool(description=DESCRIPTION)
 def get_current_time_tool() -> str:
-    """Get the current local date, time, and UTC offset (e.g. UTC+1:30, UTC-2)."""
     return get_current_time()
 
 
@@ -16,7 +17,7 @@ OPENAI_SCHEMA: ChatCompletionFunctionToolParam = {
     "type": "function",
     "function": {
         "name": "get_current_time",
-        "description": "Get the current local date, time, and UTC offset (e.g. UTC+1:30, UTC-2).",
+        "description": DESCRIPTION,
         "parameters": {
             "type": "object",
             "properties": {},

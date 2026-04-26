@@ -5,10 +5,11 @@ from .web_search import search
 
 mcp = FastMCP("web_search")
 
+DESCRIPTION = "Search the web for a query. Returns a list of {title, url, snippet} results. Use this when you don't know the URL you need; pair with web_fetch to read a specific page in full."
 
-@mcp.tool()
+
+@mcp.tool(description=DESCRIPTION)
 def web_search_tool(query: str, max_results: int = 5) -> str:
-    """Search the web for information. Returns a list of results with titles, URLs, and snippets. Network call — may be slow or fail."""
     return search(query, max_results)
 
 
@@ -16,7 +17,7 @@ OPENAI_SCHEMA: ChatCompletionFunctionToolParam = {
     "type": "function",
     "function": {
         "name": "web_search",
-        "description": "Search the web for a query. Returns a list of {title, url, snippet} results. Use this when you don't know the URL you need; pair with web_fetch to read a specific page in full.",
+        "description": DESCRIPTION,
         "parameters": {
             "type": "object",
             "properties": {

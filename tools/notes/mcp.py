@@ -5,8 +5,14 @@ from .notes import manage_notes
 
 mcp = FastMCP("notes")
 
+DESCRIPTION = (
+    "Manage persistent freeform notes that are auto-injected into the "
+    "assistant's system prompt every turn (so you don't need to call 'list' "
+    "to see them). Actions: 'add', 'list', 'remove'."
+)
 
-@mcp.tool()
+
+@mcp.tool(description=DESCRIPTION)
 def manage_notes_tool(
     action: str,
     body: str = "",
@@ -15,11 +21,6 @@ def manage_notes_tool(
     expires_in: str = "",
     expires_at: str = "",
 ) -> str:
-    """Persistent freeform notes. Actions: 'add', 'list', 'remove'.
-
-    Notes are auto-injected into the assistant's system prompt every turn, so
-    anything you store here is visible without an extra `list` call.
-    """
     return manage_notes(action, body, slug, note_id, expires_in, expires_at)
 
 
@@ -27,11 +28,7 @@ OPENAI_SCHEMA: ChatCompletionFunctionToolParam = {
     "type": "function",
     "function": {
         "name": "manage_notes",
-        "description": (
-            "Manage persistent freeform notes that are auto-injected into the "
-            "assistant's system prompt every turn (so you don't need to call 'list' "
-            "to see them). Actions: 'add', 'list', 'remove'."
-        ),
+        "description": DESCRIPTION,
         "parameters": {
             "type": "object",
             "properties": {

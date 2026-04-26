@@ -6,7 +6,7 @@ The `agent/` package is the glue between the user, OpenRouter, and the tools.
 
 | File | Purpose |
 |------|---------|
-| `client.py` | Load `.env` and `models.txt`; build the OpenAI client; expose `MODELS` and `SYSTEM_PROMPT`. |
+| `client.py` | Load `.env` and the `models/` files; build the OpenAI client; expose `CHAT_MODELS`, `SUMMARIZE_MODELS`, and `SYSTEM_PROMPT`. |
 | `system_prompt.md` | The system prompt text, loaded at import time by `client.py`. |
 | `errors.py` | `format_api_error()` — turn an `openai.OpenAIError` into a one-line human-readable message. |
 | `run.py` | `run_agent()` — execute one user turn: stream, dispatch tool calls, loop until the model returns plain text. |
@@ -16,7 +16,7 @@ The `agent/` package is the glue between the user, OpenRouter, and the tools.
 ## `client.py`
 
 - `SYSTEM_PROMPT` is read once from `agent/system_prompt.md` at module import.
-- `MODELS` is loaded from `models.txt` via `load_models(path)`. The loader strips `#` comments and blank lines. If the file is missing or empty, it raises `SystemExit` with a clear message.
+- `CHAT_MODELS` and `SUMMARIZE_MODELS` are loaded from `models/chat.txt` and `models/summarize.txt` via `load_models(path)`. The loader strips `#` comments and blank lines. If a file is missing or empty, it raises `SystemExit` with a clear message.
 - `create_client()` loads `.env`, reads `OPENROUTER_API_KEY`, and builds an `OpenAI` client pointed at `https://openrouter.ai/api/v1`. Missing key → `SystemExit`.
 
 ## `run.py`
@@ -31,7 +31,7 @@ The top-level entry point. Loops:
 
 ### `_stream_with_fallback(client, messages)`
 
-Tries each model in `MODELS` in order. On a retryable `APIStatusError` (`RateLimitError`, or status in `{402, 408, 429, 500, 502, 503, 504}`):
+Tries each model in `CHAT_MODELS` in order. On a retryable `APIStatusError` (`RateLimitError`, or status in `{402, 408, 429, 500, 502, 503, 504}`):
 
 - If it happened **before** streaming began, swap to the next model silently.
 - If it happened **mid-stream**, print `\n[!] <model>: <reason> — switching to <next>` before retrying, so the user understands why the on-screen text stopped. See [model-fallback.md](model-fallback.md).

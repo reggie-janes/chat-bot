@@ -82,7 +82,7 @@ def test_execute_tool_that_raises_returns_error(capsys, monkeypatch):
 
 
 def test_fallback_retries_on_pre_stream_rate_limit(monkeypatch, capsys):
-    monkeypatch.setattr(run_module, "MODELS", ["model-a", "model-b"])
+    monkeypatch.setattr(run_module, "CHAT_MODELS", ["model-a", "model-b"])
 
     calls = []
 
@@ -101,7 +101,7 @@ def test_fallback_retries_on_pre_stream_rate_limit(monkeypatch, capsys):
 
 
 def test_fallback_retries_on_mid_stream_error(monkeypatch, capsys):
-    monkeypatch.setattr(run_module, "MODELS", ["model-a", "model-b"])
+    monkeypatch.setattr(run_module, "CHAT_MODELS", ["model-a", "model-b"])
 
     streams = iter([
         _FakeStream([_FakeChunk("partial"), _api_error(openai.RateLimitError, 429)]),
@@ -118,7 +118,7 @@ def test_fallback_retries_on_mid_stream_error(monkeypatch, capsys):
 
 
 def test_fallback_does_not_retry_on_auth_error(monkeypatch):
-    monkeypatch.setattr(run_module, "MODELS", ["model-a", "model-b"])
+    monkeypatch.setattr(run_module, "CHAT_MODELS", ["model-a", "model-b"])
 
     calls = []
 
@@ -133,7 +133,7 @@ def test_fallback_does_not_retry_on_auth_error(monkeypatch):
 
 
 def test_fallback_exhausts_and_raises(monkeypatch):
-    monkeypatch.setattr(run_module, "MODELS", ["model-a", "model-b"])
+    monkeypatch.setattr(run_module, "CHAT_MODELS", ["model-a", "model-b"])
 
     calls = []
 

@@ -7,7 +7,7 @@ Internal documentation for the tool-using agent. Start with the [project README]
 - [**architecture.md**](architecture.md) — how the pieces fit together: REPL, agent loop, tool dispatch, MCP server.
 - [**agent.md**](agent.md) — the `agent/` package in detail: streaming, tool-call accumulation, error handling.
 - [**tools.md**](tools.md) — how tools are structured, how the two surfaces (OpenAI + MCP) relate, and how to add your own.
-- [**model-fallback.md**](model-fallback.md) — how `models.txt` is used to survive free-tier rate limits.
+- [**model-fallback.md**](model-fallback.md) — how the `models/` fallback chains survive free-tier rate limits.
 
 ## Per-tool READMEs
 

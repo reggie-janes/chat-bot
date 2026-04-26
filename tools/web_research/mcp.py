@@ -5,10 +5,21 @@ from .web_research import research
 
 mcp = FastMCP("web_research")
 
+DESCRIPTION = (
+    "Search the web for `query`, fetch the top `n` results, and "
+    "synthesise a focused answer to `prompt` using their content. "
+    "Use this when you want a grounded answer over multiple sources "
+    "rather than reading raw pages yourself. Slower than web_search "
+    "+ web_fetch (multiple network calls plus an internal summariser "
+    "LLM call) but returns a much smaller payload — prefer it for "
+    "multi-page research where you'd otherwise read the full text "
+    "of several pages. Use web_search + web_fetch when you need raw "
+    "page text or want to control exactly what gets read."
+)
 
-@mcp.tool()
+
+@mcp.tool(description=DESCRIPTION)
 def web_research_tool(query: str, prompt: str, n: int = 3) -> str:
-    """Search the web, fetch the top n results, and synthesise an answer to `prompt`. Multiple network calls plus an internal LLM call — slower than web_search/web_fetch but returns a much smaller payload."""
     return research(query, prompt, n)
 
 
@@ -16,17 +27,7 @@ OPENAI_SCHEMA: ChatCompletionFunctionToolParam = {
     "type": "function",
     "function": {
         "name": "web_research",
-        "description": (
-            "Search the web for `query`, fetch the top `n` results, and "
-            "synthesise a focused answer to `prompt` using their content. "
-            "Use this when you want a grounded answer over multiple sources "
-            "rather than reading raw pages yourself. Slower than web_search "
-            "+ web_fetch (multiple network calls plus an internal summariser "
-            "LLM call) but returns a much smaller payload — prefer it for "
-            "multi-page research where you'd otherwise read the full text "
-            "of several pages. Use web_search + web_fetch when you need raw "
-            "page text or want to control exactly what gets read."
-        ),
+        "description": DESCRIPTION,
         "parameters": {
             "type": "object",
             "properties": {

@@ -1,0 +1,9 @@
+# Chat models, tried in order. First is preferred; later ones are used as
+# fallbacks when earlier models return rate-limit (429) or quota (402) errors.
+# All must support OpenAI-compatible tool-calling.
+
+nvidia/nemotron-3-nano-30b-a3b:free
+llama-3.1-8b-instruct:free
+gpt-oss-20b:free
+gemma-4-26b-a4b-it:free
+gemma-3-27b-it:free

@@ -40,9 +40,11 @@ uv run fastmcp run tools/server.py
 ## Architecture
 
 - **main.py** — Root entry point. Imports `main` from `agent.loop` and runs it (launched via `python main.py`).
-- **models.txt** — Ordered list of OpenRouter model IDs (one per line, `#` comments). The agent tries them in order and falls back to the next on rate-limit / quota / 5xx errors.
+- **models/** — Ordered fallback chains of OpenRouter model IDs (one per line, `#` comments). Tried in order; fall back on rate-limit / quota / 5xx.
+  - `chat.txt` — main agent models (must support tool calling)
+  - `summarize.txt` — `web_research` summariser models (tool calling not required)
 - **agent/** — Agent package.
-  - `client.py` — loads `.env` and `models.txt`, builds the OpenAI client, exposes `MODELS` and `SYSTEM_PROMPT`
+  - `client.py` — loads `.env` and the `models/` files, builds the OpenAI client, exposes `CHAT_MODELS`, `SUMMARIZE_MODELS`, and `SYSTEM_PROMPT`
   - `system_prompt.md` — system prompt text
   - `errors.py` — `format_api_error()` for OpenAI/OpenRouter SDK errors
   - `run.py` — `run_agent()`: one turn of streaming + tool-call execution, loops until plain-text reply
@@ -57,4 +59,4 @@ uv run fastmcp run tools/server.py
   - Each subpackage's `__init__.py` re-exports `OPENAI_SCHEMA`, `dispatch`, and `mcp` from `.mcp`
   - `server.py` — FastMCP server registering all tool subpackages
   - `__init__.py` — Re-exports `TOOL_SCHEMAS` and `TOOL_FUNCTIONS` for the agent package
-- **Models**: listed in `models.txt` (free OpenRouter models that support tool calling). Preferred first; later entries are fallbacks.
+- **Models**: listed in `models/chat.txt` (must support tool calling) and `models/summarize.txt` (used by `web_research`). Preferred first; later entries are fallbacks.

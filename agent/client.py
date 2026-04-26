@@ -8,7 +8,9 @@ from openai import OpenAI
 
 SYSTEM_PROMPT = (Path(__file__).parent / "system_prompt.md").read_text().strip()
 
-MODELS_FILE = Path(__file__).parent.parent / "models.txt"
+MODELS_DIR = Path(__file__).parent.parent / "models"
+CHAT_MODELS_FILE = MODELS_DIR / "chat.txt"
+SUMMARIZE_MODELS_FILE = MODELS_DIR / "summarize.txt"
 
 
 def load_models(path: Path) -> list[str]:
@@ -25,7 +27,8 @@ def load_models(path: Path) -> list[str]:
     return models
 
 
-MODELS: list[str] = load_models(MODELS_FILE)
+CHAT_MODELS: list[str] = load_models(CHAT_MODELS_FILE)
+SUMMARIZE_MODELS: list[str] = load_models(SUMMARIZE_MODELS_FILE)
 
 
 def create_client() -> OpenAI:

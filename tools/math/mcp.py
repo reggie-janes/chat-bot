@@ -5,10 +5,11 @@ from .math_funcs import math_func
 
 mcp = FastMCP("math")
 
+DESCRIPTION = "Apply a math function to a number. Supports sqrt (square root), exp (e^x), and ln (natural logarithm)."
 
-@mcp.tool()
+
+@mcp.tool(description=DESCRIPTION)
 def math_tool(function: str, x: float) -> str:
-    """Apply a math function (sqrt, exp, ln) to a number."""
     return math_func(function, x)
 
 
@@ -16,7 +17,7 @@ OPENAI_SCHEMA: ChatCompletionFunctionToolParam = {
     "type": "function",
     "function": {
         "name": "math",
-        "description": "Apply a math function to a number. Supports sqrt (square root), exp (e^x), and ln (natural logarithm).",
+        "description": DESCRIPTION,
         "parameters": {
             "type": "object",
             "properties": {

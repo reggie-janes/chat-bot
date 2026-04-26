@@ -57,7 +57,7 @@ Project internals:
 - [docs/architecture.md](docs/architecture.md) — end-to-end flow of a user turn
 - [docs/agent.md](docs/agent.md) — the `agent/` package (streaming, tool dispatch, error handling)
 - [docs/tools.md](docs/tools.md) — how tools are structured, and how to add your own
-- [docs/model-fallback.md](docs/model-fallback.md) — how `models.txt` survives free-tier rate limits
+- [docs/model-fallback.md](docs/model-fallback.md) — how the `models/` fallback chains survive free-tier rate limits
 
 Per-tool READMEs (schema, examples, failure modes):
 
