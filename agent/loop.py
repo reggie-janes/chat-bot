@@ -1,5 +1,6 @@
 """Interactive REPL loop: read user input, call the agent, handle errors, repeat."""
 
+import traceback
 from datetime import datetime
 from typing import Any
 
@@ -70,6 +71,15 @@ def main() -> None:
         except KeyboardInterrupt:
             del messages[turn_start - 1 :]
             print("\n[interrupted]\n")
+            continue
+        except Exception as e:
+            # Catch-all so a tool bug or unexpected SDK error doesn't kill
+            # the REPL with half-applied state. KeyboardInterrupt / SystemExit
+            # are BaseException and still propagate.
+            del messages[turn_start - 1 :]
+            print(f"[!] {type(e).__name__}: {e}")
+            traceback.print_exc()
+            print()
             continue
         messages.append({"role": "assistant", "content": reply, "_ts": _now()})
         print()
