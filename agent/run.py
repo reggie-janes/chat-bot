@@ -14,9 +14,14 @@ from tools.time import render_prompt_section as render_time_section
 from .client import CHAT_MODELS, SYSTEM_PROMPT
 from .utils import _consume_stream, _should_fallback, format_api_error
 
+MAX_TOOL_CALLS_PER_TURN = 10
+SOFT_WARN_REMAINING = 2
+
 
 def _stream_with_fallback(
-    client: OpenAI, messages: list[Any]
+    client: OpenAI,
+    messages: list[Any],
+    tools: list | None = None,
 ) -> tuple[list[str], dict[int, dict]]:
     """Try each model in CHAT_MODELS in order; return the first success.
 
@@ -30,17 +35,19 @@ def _stream_with_fallback(
     # Strip locally-attached metadata (e.g. `_ts`) before sending — the API
     # may reject unknown fields. Local-only keys are conventionally underscored.
     api_messages = [{k: v for k, v in m.items() if not k.startswith("_")} for m in messages]
-    last_error: openai.APIStatusError | None = None
+    tools_arg = TOOL_SCHEMAS if tools is None else tools
+    create_kwargs: dict[str, Any] = {"messages": api_messages, "stream": True}
+    if tools_arg:
+        create_kwargs["tools"] = tools_arg
+    last_error: openai.APIError | None = None
     for i, model in enumerate(CHAT_MODELS):
         try:
             with client.chat.completions.create(
                 model=model,
-                messages=api_messages,
-                tools=TOOL_SCHEMAS,
-                stream=True,
+                **create_kwargs,
             ) as stream:
                 return _consume_stream(stream)
-        except openai.APIStatusError as e:
+        except openai.APIError as e:
             if not _should_fallback(e):
                 raise
             last_error = e
@@ -51,12 +58,14 @@ def _stream_with_fallback(
     raise last_error
 
 
-def execute_tool_call(tc: dict) -> str:
+def execute_tool_call(tc: dict, index: int | None = None, total: int | None = None) -> str:
     """Execute a single tool call dict `{id, name, arguments}` and return the result string.
 
     Wraps dispatch in a try/except so an unexpected tool exception (e.g. an
     unhandled network error) is surfaced back to the model as structured JSON
-    rather than crashing the REPL.
+    rather than crashing the REPL. When `index` and `total` are supplied, the
+    debug print is prefixed with `[index/total]` so per-turn budget consumption
+    is visible.
     """
     name = tc["name"]
     # Small free-tier models occasionally emit malformed JSON. Fall back to {}
@@ -80,13 +89,23 @@ def execute_tool_call(tc: dict) -> str:
             result = json.dumps({"error": f"Tool {name!r} raised {type(e).__name__}: {e}"})
 
     display = result if len(result) <= 200 else result[:200] + "..."
-    print(f"  -> calling {name}({args}) = {display}")
+    prefix = f"[{index}/{total}] " if index is not None and total is not None else ""
+    print(f"  -> {prefix}calling {name}({args}) = {display}")
     return result
 
 
 def run_agent(client: OpenAI, messages: list[Any]) -> str:
-    """Run the agent loop: send messages, execute any tool calls, repeat until the model returns plain text."""
+    """Run the agent loop: send messages, execute any tool calls, repeat until the model returns plain text.
+
+    Enforces a hard cap of `MAX_TOOL_CALLS_PER_TURN` tool calls per user turn.
+    When the cap is hit, the loop streams one final reply with tools disabled
+    so the model is forced to answer with what it already has — preventing
+    runaway search/fetch chains from exhausting the context window.
+    """
     final_content_parts: list[str] = []
+    tool_calls_used = 0
+    budget_exhausted = False
+    soft_warned = False
 
     while True:
         # Refresh notes section every iteration (not just per user turn) so a note
@@ -105,10 +124,13 @@ def run_agent(client: OpenAI, messages: list[Any]) -> str:
             messages[0] = sys_msg
         else:
             messages.insert(0, sys_msg)
-        content_parts, tool_calls = _stream_with_fallback(client, messages)
+        # On the budget-exhausted final pass, disable tools so the model can
+        # only reply with plain text — a true hard cap, not a polite request.
+        tools_arg = [] if budget_exhausted else None
+        content_parts, tool_calls = _stream_with_fallback(client, messages, tools=tools_arg)
         final_content_parts.extend(content_parts)
 
-        if not tool_calls:
+        if not tool_calls or budget_exhausted:
             return "".join(final_content_parts)
 
         messages.append(
@@ -127,8 +149,9 @@ def run_agent(client: OpenAI, messages: list[Any]) -> str:
             }
         )
 
-        for _, tc in sorted(tool_calls.items()):
-            result = execute_tool_call(tc)
+        for i, (_, tc) in enumerate(sorted(tool_calls.items())):
+            current = tool_calls_used + i + 1
+            result = execute_tool_call(tc, index=current, total=MAX_TOOL_CALLS_PER_TURN)
             messages.append(
                 {
                     "role": "tool",
@@ -137,3 +160,31 @@ def run_agent(client: OpenAI, messages: list[Any]) -> str:
                     "_ts": datetime.now().isoformat(timespec="seconds"),
                 }
             )
+        tool_calls_used += len(tool_calls)
+
+        remaining = MAX_TOOL_CALLS_PER_TURN - tool_calls_used
+        if remaining <= 0:
+            messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        f"Tool budget of {MAX_TOOL_CALLS_PER_TURN} calls per turn exhausted. "
+                        "Reply with a plain-text answer using only what you already have — "
+                        "no further tool calls will be executed."
+                    ),
+                    "_ts": datetime.now().isoformat(timespec="seconds"),
+                }
+            )
+            budget_exhausted = True
+        elif remaining <= SOFT_WARN_REMAINING and not soft_warned:
+            messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        f"Approaching tool budget ({tool_calls_used}/{MAX_TOOL_CALLS_PER_TURN}). "
+                        "Wrap up soon — only plain-text replies will be possible after the cap."
+                    ),
+                    "_ts": datetime.now().isoformat(timespec="seconds"),
+                }
+            )
+            soft_warned = True

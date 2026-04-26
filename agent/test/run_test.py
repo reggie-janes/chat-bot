@@ -89,7 +89,7 @@ def test_execute_tool_that_raises_returns_error(capsys, monkeypatch):
 
 
 def test_run_agent_inserts_system_message_when_missing(monkeypatch):
-    monkeypatch.setattr(run_module, "_stream_with_fallback", lambda c, m: ([" hi"], {}))
+    monkeypatch.setattr(run_module, "_stream_with_fallback", lambda c, m, tools=None: ([" hi"], {}))
     monkeypatch.setattr(run_module, "render_time_section", lambda: "")
     monkeypatch.setattr(run_module, "render_notes_section", lambda: "")
 
@@ -101,7 +101,7 @@ def test_run_agent_inserts_system_message_when_missing(monkeypatch):
 
 
 def test_run_agent_refreshes_existing_system_message(monkeypatch):
-    monkeypatch.setattr(run_module, "_stream_with_fallback", lambda c, m: ([], {}))
+    monkeypatch.setattr(run_module, "_stream_with_fallback", lambda c, m, tools=None: ([], {}))
     monkeypatch.setattr(run_module, "render_time_section", lambda: "TIME")
     monkeypatch.setattr(run_module, "render_notes_section", lambda: "")
 
@@ -111,6 +111,80 @@ def test_run_agent_refreshes_existing_system_message(monkeypatch):
     assert len(messages) == 1
     assert messages[0]["role"] == "system"
     assert "TIME" in messages[0]["content"]
+
+
+def test_run_agent_caps_tool_calls_per_turn(monkeypatch):
+    """When the cap is hit, the loop must stream once more with tools=[] and return."""
+    monkeypatch.setattr(run_module, "MAX_TOOL_CALLS_PER_TURN", 2)
+    monkeypatch.setattr(run_module, "SOFT_WARN_REMAINING", 0)
+    monkeypatch.setattr(run_module, "render_time_section", lambda: "")
+    monkeypatch.setattr(run_module, "render_notes_section", lambda: "")
+    monkeypatch.setitem(TOOL_FUNCTIONS, "noop", lambda _args: "{}")
+
+    tool_call = {"id": "t1", "name": "noop", "arguments": "{}"}
+    seen_tools: list = []
+
+    def fake_stream(client, messages, tools=None):
+        seen_tools.append(tools)
+        # Always emit a tool call until tools are disabled, then return text.
+        if tools == []:
+            return (["final answer"], {})
+        return ([], {0: dict(tool_call)})
+
+    monkeypatch.setattr(run_module, "_stream_with_fallback", fake_stream)
+
+    messages: list = []
+    reply = run_module.run_agent(object(), messages)
+
+    assert reply == "final answer"
+    # Two tool-call iterations (under cap) + one final stream with tools=[]
+    assert seen_tools == [None, None, []]
+    # The final pass disabled tools, proving the hard cap took effect.
+    assert seen_tools[-1] == []
+    # The synthetic budget-exhausted system message must be present.
+    assert any(
+        m.get("role") == "system" and "budget" in m.get("content", "").lower() and "exhausted" in m.get("content", "").lower()
+        for m in messages
+    )
+
+
+def test_run_agent_injects_soft_warning_near_cap(monkeypatch):
+    monkeypatch.setattr(run_module, "MAX_TOOL_CALLS_PER_TURN", 3)
+    monkeypatch.setattr(run_module, "SOFT_WARN_REMAINING", 2)
+    monkeypatch.setattr(run_module, "render_time_section", lambda: "")
+    monkeypatch.setattr(run_module, "render_notes_section", lambda: "")
+    monkeypatch.setitem(TOOL_FUNCTIONS, "noop", lambda _args: "{}")
+
+    tool_call = {"id": "t1", "name": "noop", "arguments": "{}"}
+    streams = iter([
+        ([], {0: dict(tool_call)}),  # iter 1: 1 tool call -> remaining=2 -> soft warn
+        (["done"], {}),                # iter 2: plain text reply
+    ])
+
+    def fake_stream(client, messages, tools=None):
+        return next(streams)
+
+    monkeypatch.setattr(run_module, "_stream_with_fallback", fake_stream)
+
+    messages: list = []
+    run_module.run_agent(object(), messages)
+
+    soft_warnings = [
+        m for m in messages
+        if m.get("role") == "system" and "approaching tool budget" in m.get("content", "").lower()
+    ]
+    assert len(soft_warnings) == 1
+
+
+def test_execute_tool_call_prints_counter(capsys):
+    execute_tool_call(
+        {"id": "1", "name": "calculator", "arguments": '{"expression": "1 + 1"}'},
+        index=3,
+        total=10,
+    )
+    captured = capsys.readouterr().out
+    assert "[3/10]" in captured
+    assert "calling calculator" in captured
 
 
 def test_fallback_retries_on_pre_stream_rate_limit(monkeypatch, capsys):
@@ -147,6 +221,49 @@ def test_fallback_retries_on_mid_stream_error(monkeypatch, capsys):
 
     assert content == ["full"]
     assert "switching to model-b" in capsys.readouterr().out
+
+
+def test_fallback_retries_on_mid_stream_connection_loss(monkeypatch, capsys):
+    """Mid-stream errors from the SDK come through as plain APIError /
+    APIConnectionError (no status_code). They must still trigger fallback."""
+    monkeypatch.setattr(run_module, "CHAT_MODELS", ["model-a", "model-b"])
+
+    streams = iter([
+        _FakeStream([
+            _FakeChunk("partial"),
+            openai.APIError(
+                "Network connection lost.",
+                request=httpx.Request("POST", "http://x"),
+                body=None,
+            ),
+        ]),
+        _FakeStream([_FakeChunk("recovered")]),
+    ])
+
+    def create(**_):
+        return next(streams)
+
+    content, _ = _stream_with_fallback(_client_with_create(create), [])
+
+    assert content == ["recovered"]
+    assert "switching to model-b" in capsys.readouterr().out
+
+
+def test_fallback_retries_on_pre_stream_connection_error(monkeypatch, capsys):
+    monkeypatch.setattr(run_module, "CHAT_MODELS", ["model-a", "model-b"])
+
+    calls = []
+
+    def create(**kwargs):
+        calls.append(kwargs["model"])
+        if len(calls) == 1:
+            raise openai.APIConnectionError(request=httpx.Request("POST", "http://x"))
+        return _FakeStream([_FakeChunk("ok")])
+
+    content, _ = _stream_with_fallback(_client_with_create(create), [])
+
+    assert calls == ["model-a", "model-b"]
+    assert content == ["ok"]
 
 
 def test_fallback_does_not_retry_on_auth_error(monkeypatch):
