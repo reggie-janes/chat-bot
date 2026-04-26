@@ -30,7 +30,7 @@ def fetch(url: str) -> str:
         ) as client:
             resp = client.get(url)
             resp.raise_for_status()
-            html = resp.text[:_MAX_BYTES]
+            html = resp.content[:_MAX_BYTES]
             final_url = str(resp.url)
     except httpx.TimeoutException:
         return json.dumps({"error": "Fetch timed out"})
