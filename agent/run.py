@@ -12,52 +12,7 @@ from tools.notes import render_prompt_section as render_notes_section
 from tools.time import render_prompt_section as render_time_section
 
 from .client import CHAT_MODELS, SYSTEM_PROMPT
-from .errors import format_api_error
-
-_FALLBACK_STATUSES = {402, 408, 429, 500, 502, 503, 504}
-
-
-def _should_fallback(e: openai.APIStatusError) -> bool:
-    return isinstance(e, openai.RateLimitError) or e.status_code in _FALLBACK_STATUSES
-
-
-def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
-    """Read a streaming response, printing text as it arrives and collecting tool-call fragments."""
-    content_parts: list[str] = []
-    tool_calls: dict[int, dict] = {}
-    printed_prefix = False
-
-    for chunk in stream:
-        if not chunk.choices:
-            continue
-        delta = chunk.choices[0].delta
-
-        if delta.content:
-            if not printed_prefix:
-                print("Agent: ", end="", flush=True)
-                printed_prefix = True
-            print(delta.content, end="", flush=True)
-            content_parts.append(delta.content)
-
-        if delta.tool_calls:
-            # Tool calls stream as fragments keyed by `index` so parallel calls
-            # stay separated. `arguments` arrives as a chunked JSON string that
-            # we concatenate here and parse once the stream is complete.
-            for tc_delta in delta.tool_calls:
-                idx = tc_delta.index if tc_delta.index is not None else 0
-                slot = tool_calls.setdefault(idx, {"id": "", "name": "", "arguments": ""})
-                if tc_delta.id:
-                    slot["id"] = tc_delta.id
-                if tc_delta.function:
-                    if tc_delta.function.name:
-                        slot["name"] = tc_delta.function.name
-                    if tc_delta.function.arguments:
-                        slot["arguments"] += tc_delta.function.arguments
-
-    if printed_prefix:
-        print()
-
-    return content_parts, tool_calls
+from .utils import _consume_stream, _should_fallback, format_api_error
 
 
 def _stream_with_fallback(

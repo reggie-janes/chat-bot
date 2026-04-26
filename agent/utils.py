@@ -1,0 +1,66 @@
+"""Shared helpers for the agent: API error formatting, fallback detection, stream consumption."""
+
+import openai
+
+_FALLBACK_STATUSES = {402, 408, 429, 500, 502, 503, 504}
+
+
+def format_api_error(err: openai.OpenAIError) -> str:
+    """Turn an OpenAI/OpenRouter SDK error into a human-readable one-liner."""
+    if isinstance(err, openai.RateLimitError):
+        body = getattr(err, "body", None)
+        if isinstance(body, dict):
+            meta = (body.get("error") or {}).get("metadata") or {}
+            raw = meta.get("raw")
+            provider = meta.get("provider_name")
+            if raw:
+                return f"Rate limited by {provider or 'provider'}: {raw}"
+        return "Rate limited. Please wait a moment before retrying."
+    if isinstance(err, openai.AuthenticationError):
+        return "Authentication failed. Check OPENROUTER_API_KEY in your .env file."
+    if isinstance(err, openai.APIConnectionError):
+        return "Could not reach OpenRouter. Check your network connection."
+    return f"API error: {getattr(err, 'message', None) or err}"
+
+
+def _should_fallback(e: openai.APIStatusError) -> bool:
+    return isinstance(e, openai.RateLimitError) or e.status_code in _FALLBACK_STATUSES
+
+
+def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
+    """Read a streaming response, printing text as it arrives and collecting tool-call fragments."""
+    content_parts: list[str] = []
+    tool_calls: dict[int, dict] = {}
+    printed_prefix = False
+
+    for chunk in stream:
+        if not chunk.choices:
+            continue
+        delta = chunk.choices[0].delta
+
+        if delta.content:
+            if not printed_prefix:
+                print("Agent: ", end="", flush=True)
+                printed_prefix = True
+            print(delta.content, end="", flush=True)
+            content_parts.append(delta.content)
+
+        if delta.tool_calls:
+            # Tool calls stream as fragments keyed by `index` so parallel calls
+            # stay separated. `arguments` arrives as a chunked JSON string that
+            # we concatenate here and parse once the stream is complete.
+            for tc_delta in delta.tool_calls:
+                idx = tc_delta.index if tc_delta.index is not None else 0
+                slot = tool_calls.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                if tc_delta.id:
+                    slot["id"] = tc_delta.id
+                if tc_delta.function:
+                    if tc_delta.function.name:
+                        slot["name"] = tc_delta.function.name
+                    if tc_delta.function.arguments:
+                        slot["arguments"] += tc_delta.function.arguments
+
+    if printed_prefix:
+        print()
+
+    return content_parts, tool_calls

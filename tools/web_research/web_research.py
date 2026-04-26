@@ -34,7 +34,7 @@ def _get_client():
 
 
 def _format_err(err: Exception) -> str:
-    from agent.errors import format_api_error
+    from agent.utils import format_api_error
     return format_api_error(err)
 
 _SUMMARISER_SYSTEM_PROMPT = (

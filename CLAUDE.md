@@ -46,7 +46,7 @@ uv run fastmcp run tools/server.py
 - **agent/** — Agent package.
   - `client.py` — loads `.env` and the `models/` files, builds the OpenAI client, exposes `CHAT_MODELS`, `SUMMARIZE_MODELS`, and `SYSTEM_PROMPT`
   - `system_prompt.md` — system prompt text
-  - `errors.py` — `format_api_error()` for OpenAI/OpenRouter SDK errors
+  - `utils.py` — `format_api_error()` for OpenAI/OpenRouter SDK errors, plus `_should_fallback()` and `_consume_stream()` helpers used by `run.py`
   - `run.py` — `run_agent()`: one turn of streaming + tool-call execution, loops until plain-text reply
   - `loop.py` — `main()`: interactive REPL
   - `test/` — pytest tests for the above

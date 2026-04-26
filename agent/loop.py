@@ -10,7 +10,7 @@ from tools.notes import render_prompt_section
 from tools.time import refresh_session_time
 
 from .client import SYSTEM_PROMPT, create_client
-from .errors import format_api_error
+from .utils import format_api_error
 from .run import run_agent
 
 

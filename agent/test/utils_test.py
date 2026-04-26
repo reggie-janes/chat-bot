@@ -1,7 +1,7 @@
 import httpx
 import openai
 
-from ..errors import format_api_error
+from ..utils import format_api_error
 
 
 def _fake_response() -> httpx.Response:

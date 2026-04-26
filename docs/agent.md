@@ -8,7 +8,7 @@ The `agent/` package is the glue between the user, OpenRouter, and the tools.
 |------|---------|
 | `client.py` | Load `.env` and the `models/` files; build the OpenAI client; expose `CHAT_MODELS`, `SUMMARIZE_MODELS`, and `SYSTEM_PROMPT`. |
 | `system_prompt.md` | The system prompt text, loaded at import time by `client.py`. |
-| `errors.py` | `format_api_error()` — turn an `openai.OpenAIError` into a one-line human-readable message. |
+| `utils.py` | `format_api_error()`, `_should_fallback()`, `_consume_stream()` — shared helpers for error formatting, retry classification, and stream consumption. |
 | `run.py` | `run_agent()` — execute one user turn: stream, dispatch tool calls, loop until the model returns plain text. |
 | `loop.py` | `main()` — the REPL: read input, call the agent, handle errors, repeat. |
 | `test/` | Pytest tests for the above. |
@@ -59,7 +59,7 @@ Plain `while True` REPL:
 - Records `turn_start` before calling `run_agent`, so on an `OpenAIError` it can `del messages[turn_start - 1:]` to remove the user message *and* any partial assistant/tool messages that `run_agent` may have appended. Ctrl-C mid-turn does the same thing, so interrupting a long tool loop doesn't leave a mangled history.
 - On success, appends `{"role": "assistant", "content": reply}` and continues.
 
-## `errors.py`
+## `utils.py`
 
 `format_api_error` special-cases three common OpenRouter failures:
 
