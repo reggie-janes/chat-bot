@@ -8,6 +8,7 @@ frontmatter block holding metadata. Filenames are `<id>_<slug>.md` where the
 import json
 import re
 import secrets
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterator
@@ -23,6 +24,10 @@ _DURATION_UNITS = {
     "d": "days",
     "w": "weeks",
 }
+
+# Files we've already complained about being unable to evict — keeps the
+# diagnostic from spamming once per turn for the same stuck file.
+_EVICT_WARNED: set[str] = set()
 
 
 def _now() -> datetime:
@@ -132,9 +137,15 @@ def _load_active_notes() -> list[dict]:
             if expires_at < now:
                 try:
                     path.unlink()
-                except OSError:
-                    pass
+                except OSError as exc:
+                    if path.name not in _EVICT_WARNED:
+                        _EVICT_WARNED.add(path.name)
+                        print(
+                            f"[notes] failed to evict {path.name}: {exc}",
+                            file=sys.stderr,
+                        )
                 else:
+                    _EVICT_WARNED.discard(path.name)
                     label = meta.get("slug", "") or meta.get("id", "?")
                     print(f"[notes] expired note {label!r} removed")
                 continue

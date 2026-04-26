@@ -131,6 +131,34 @@ def test_expired_note_is_evicted_on_list(_isolated_notes_dir, monkeypatch, capsy
     assert "ephemeral" in captured.out
 
 
+def test_eviction_failure_warns_once_to_stderr(_isolated_notes_dir, monkeypatch, capsys):
+    fixed_now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(notes_module, "_now", lambda: fixed_now)
+    manage_notes("add", body="ephemeral", expires_in="1h")
+    monkeypatch.setattr(notes_module, "_EVICT_WARNED", set())
+    capsys.readouterr()
+
+    monkeypatch.setattr(
+        notes_module, "_now", lambda: fixed_now + timedelta(hours=2)
+    )
+
+    real_unlink = notes_module.Path.unlink
+
+    def boom(self, *a, **kw):
+        raise PermissionError("read-only fs")
+
+    monkeypatch.setattr(notes_module.Path, "unlink", boom)
+
+    json.loads(manage_notes("list"))
+    json.loads(manage_notes("list"))
+
+    err = capsys.readouterr().err
+    assert err.count("failed to evict") == 1
+    assert "read-only fs" in err
+
+    monkeypatch.setattr(notes_module.Path, "unlink", real_unlink)
+
+
 def test_render_empty_returns_blank():
     assert render_prompt_section() == ""
 
