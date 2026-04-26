@@ -36,9 +36,6 @@ def _format_err(err: Exception) -> str:
     from agent.errors import format_api_error
     return format_api_error(err)
 
-_PER_SOURCE_CHARS = 15_000
-_TRUNCATION_MARKER = "\n\n[...truncated...]"
-
 _SUMMARISER_SYSTEM_PROMPT = (
     "You are a research assistant. The user will give you a question and the "
     "text of several web pages. Answer the question concisely using only "
@@ -48,17 +45,11 @@ _SUMMARISER_SYSTEM_PROMPT = (
 )
 
 
-def _truncate_source(content: str) -> str:
-    if len(content) <= _PER_SOURCE_CHARS:
-        return content
-    return content[:_PER_SOURCE_CHARS] + _TRUNCATION_MARKER
-
-
 def _build_user_message(prompt: str, pages: list[dict]) -> str:
     parts = [f"Question: {prompt}", "", "Sources:", ""]
     for i, page in enumerate(pages, start=1):
         parts.append(f"[{i}] {page['title'] or '(no title)'} — {page['url']}")
-        parts.append(_truncate_source(page["content"]))
+        parts.append(page["content"])
         parts.append("")
     return "\n".join(parts)
 

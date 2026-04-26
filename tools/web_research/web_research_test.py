@@ -4,7 +4,7 @@ import openai
 import pytest
 
 from . import web_research as wr_mod
-from .web_research import _PER_SOURCE_CHARS, _TRUNCATION_MARKER, research
+from .web_research import research
 
 
 class _FakeMessage:
@@ -228,32 +228,6 @@ def test_all_fetches_fail(patch_search, patch_fetch, patch_summariser):
         "https://b.example/",
     }
     assert fake.completions.calls == []
-
-
-def test_per_source_truncation(patch_search, patch_fetch, patch_summariser):
-    big = "x" * (_PER_SOURCE_CHARS + 5_000)
-    patch_search({
-        "provider": "tavily",
-        "results": [{"title": "Big", "url": "https://big.example/", "snippet": "s"}],
-    })
-    patch_fetch({
-        "https://big.example/": {
-            "url": "https://big.example/",
-            "title": "Big",
-            "content": big,
-        },
-    })
-    fake = patch_summariser(["ok"], models=["m1"])
-
-    research("q", "p", n=1)
-
-    user_msg = fake.completions.calls[0]["messages"][1]["content"]
-    assert _TRUNCATION_MARKER in user_msg
-    # The page body inside the user message must not exceed the per-source cap
-    # plus the truncation marker length. Headers/Question prefix add a small
-    # constant, so check the body run of x's directly.
-    longest_x_run = max((len(s) for s in user_msg.split() if set(s) == {"x"}), default=0)
-    assert longest_x_run <= _PER_SOURCE_CHARS
 
 
 def test_empty_summariser_response_falls_through(
