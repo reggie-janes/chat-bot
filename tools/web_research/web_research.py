@@ -78,6 +78,7 @@ def _summarise(prompt: str, pages: list[dict]) -> tuple[str | None, str | None, 
                 model=model,
                 messages=messages,
                 stream=False,
+                timeout=30.0,
             )
             content = (resp.choices[0].message.content or "").strip()
             if not content:
