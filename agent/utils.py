@@ -25,8 +25,13 @@ def format_api_error(err: openai.OpenAIError) -> str:
     return f"API error: {getattr(err, 'message', None) or err}"
 
 
-def _should_fallback(e: openai.APIStatusError) -> bool:
-    return isinstance(e, openai.RateLimitError) or e.status_code in _FALLBACK_STATUSES
+def _should_fallback(e: openai.APIError) -> bool:
+    if isinstance(e, openai.APIStatusError):
+        return isinstance(e, openai.RateLimitError) or e.status_code in _FALLBACK_STATUSES
+    # APIConnectionError / APITimeoutError (no response) and plain APIError
+    # (mid-stream SSE error events from OpenRouter, dropped connections) are
+    # transient — try the next model rather than bubbling them to the REPL.
+    return True
 
 
 def _consume_stream(stream) -> tuple[list[str], dict[int, dict]]:
