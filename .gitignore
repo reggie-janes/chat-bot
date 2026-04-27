@@ -26,3 +26,6 @@ htmlcov/
 
 # Notes (persistent across runs)
 memory/
+
+# Session logs (persistent across runs)
+sessions/

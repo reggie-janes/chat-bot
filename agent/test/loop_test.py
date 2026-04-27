@@ -14,7 +14,7 @@ def _scripted_input(*lines):
     return fake_input
 
 
-def test_unexpected_exception_does_not_kill_repl(monkeypatch, capsys):
+def test_unexpected_exception_does_not_kill_repl(tmp_path, monkeypatch, capsys):
     snapshots: list[list[dict]] = []
 
     def first_call_boom(_client, messages):
@@ -31,7 +31,7 @@ def test_unexpected_exception_does_not_kill_repl(monkeypatch, capsys):
     monkeypatch.setattr(loop_module, "run_agent", lambda c, m: next(behaviours)(c, m))
     monkeypatch.setattr(builtins, "input", _scripted_input("first", "second", "quit"))
 
-    loop_module.main()
+    loop_module.main(sessions_root=tmp_path / "sessions")
 
     out = capsys.readouterr().out
     # The REPL printed the diagnostic but kept running.
