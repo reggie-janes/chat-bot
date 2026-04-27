@@ -50,6 +50,19 @@ Try asking the agent:
 
 Type `quit` to exit.
 
+## Slash commands
+
+Every interactive session is auto-logged as Markdown to a gitignored
+`sessions/` directory, so a crash, Ctrl-C, or container restart never loses
+the conversation. The file is created on the first message — empty
+sessions leave nothing behind.
+
+| Command | Description |
+|---------|-------------|
+| `/context` | Print metrics for the current session: file, user-turn count, tool-call count, message count, approximate char count. |
+| `/clear` | Drop the in-memory conversation and start a fresh session file. The old file is left on disk. |
+| `/resume <filename>` | Abandon the current session and continue an older one. Future turns append back to the same file. Argument is a bare filename in `sessions/`, an ID without `.md`, or an absolute/relative path. |
+
 ## Documentation
 
 Project internals:

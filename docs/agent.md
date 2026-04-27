@@ -10,7 +10,8 @@ The `agent/` package is the glue between the user, OpenRouter, and the tools.
 | `system_prompt.md` | The system prompt text, loaded at import time by `client.py`. |
 | `utils.py` | `format_api_error()`, `_should_fallback()`, `_consume_stream()` — shared helpers for error formatting, retry classification, and stream consumption. |
 | `run.py` | `run_agent()` — execute one user turn: stream, dispatch tool calls, loop until the model returns plain text. |
-| `loop.py` | `main()` — the REPL: read input, call the agent, handle errors, repeat. |
+| `loop.py` | `main()` — the REPL: read input, call the agent, handle errors, append turns to the session log, repeat. |
+| `session_log.py` | `SessionLog` (append-only Markdown writer; lazy — no file until the first write) and `parse_session_file()` (rebuilds an OpenAI-format message list, tolerates a truncated trailing section). Used by `loop.py` and the `/clear` / `/resume` commands. |
 | `test/` | Pytest tests for the above. |
 
 ## `client.py`
@@ -56,8 +57,18 @@ Prints a truncated trace line (`-> calling <name>(...) = ...`) so the user can s
 Plain `while True` REPL:
 
 - Reads input; `quit` / `exit` / Ctrl-C / EOF break out cleanly.
-- Records `turn_start` before calling `run_agent`, so on an `OpenAIError` it can `del messages[turn_start - 1:]` to remove the user message *and* any partial assistant/tool messages that `run_agent` may have appended. Ctrl-C mid-turn does the same thing, so interrupting a long tool loop doesn't leave a mangled history.
-- On success, appends `{"role": "assistant", "content": reply}` and continues.
+- Slash-command lines (`/context`, `/clear`, `/resume <filename>`) are intercepted before being sent to the model; see `commands/` and the [README](../README.md#slash-commands).
+- Records `turn_start` before calling `run_agent`, so on an `OpenAIError` it can `del messages[turn_start:]` to remove the user message *and* any partial assistant/tool messages that `run_agent` may have appended. Ctrl-C mid-turn does the same thing, so interrupting a long tool loop doesn't leave a mangled history.
+- On success, appends `{"role": "assistant", "content": reply}` and writes the new tail (`messages[turn_start:]`) to the session log via `ctx.session_log.append_*`. On error rollback nothing is logged — the failed turn never happened.
+
+## `session_log.py`
+
+Append-only Markdown logger. One `SessionLog` per active conversation; `loop.main()` mints one at startup and the `/clear` and `/resume` commands swap it.
+
+- **Lazy creation.** The file is not touched on disk until the first `append_*` call, so a session that immediately runs `/resume` (or just `quit`s) leaves no header-only stub behind.
+- **Filename.** `<iso-timestamp>_<8char-random>.md` — random suffix removes collisions between concurrent REPLs, no locking needed.
+- **Format.** Each event is a `##` section: `## [<ts>] <role> [<extras>]`. Tool-call args and tool results are wrapped in 4-backtick fences so 3-backtick content (markdown from `web_fetch`, etc.) round-trips cleanly. See [`future/session_persistence.md`](../future/session_persistence.md) for the full sketch.
+- **`parse_session_file(path)`** rebuilds an OpenAI-format message list (no system message — caller adds a fresh one). A truncated trailing section (typical of an ungraceful exit) is dropped silently; an earlier malformed section still raises.
 
 ## `utils.py`
 

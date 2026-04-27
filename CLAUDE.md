@@ -48,7 +48,8 @@ uv run fastmcp run tools/server.py
   - `system_prompt.md` — system prompt text
   - `utils.py` — `format_api_error()` for OpenAI/OpenRouter SDK errors, plus `_should_fallback()` and `_consume_stream()` helpers used by `run.py`
   - `run.py` — `run_agent()`: one turn of streaming + tool-call execution, loops until plain-text reply
-  - `loop.py` — `main()`: interactive REPL
+  - `loop.py` — `main()`: interactive REPL. Slash commands (`/context`, `/clear`, `/resume`) are intercepted before user input reaches the model; see `commands/`. After each successful turn the new tail of `messages` is written to the session log.
+  - `session_log.py` — `SessionLog`: append-only Markdown writer (lazy — file is created on first write, not at init, so empty sessions leave no stub) and `parse_session_file()` (rebuilds an OpenAI-format message list, tolerates a truncated trailing section). Files live in a gitignored `sessions/` directory at repo root, parallel to `memory/`.
   - `test/` — pytest tests for the above
 - **tools/** — Tool package. Each tool lives in its own subpackage with three files: implementation, `mcp.py` (FastMCP wrapper + OpenAI schema + dispatch), and tests. Named `tools/` (not `mcp/`) to avoid shadowing the `mcp` PyPI package that fastmcp depends on.
   - `calculator/` — Math expression evaluator (`calculator.py`, `mcp.py`, `calculator_test.py`)
@@ -59,4 +60,8 @@ uv run fastmcp run tools/server.py
   - Each subpackage's `__init__.py` re-exports `OPENAI_SCHEMA`, `dispatch`, and `mcp` from `.mcp`
   - `server.py` — FastMCP server registering all tool subpackages
   - `__init__.py` — Re-exports `TOOL_SCHEMAS` and `TOOL_FUNCTIONS` for the agent package
+- **commands/** — REPL slash commands. Each command lives in its own subpackage (mirroring `tools/`). `commands/__init__.py` exposes `COMMANDS: dict[str, Callable[[Context, str], None]]` and the `Context` dataclass (`messages`, `session_log`, `sessions_root`) that `loop.py` constructs and passes to commands. Commands may rebind `ctx.session_log`, so they must read it through `ctx` rather than capturing a reference at import time.
+  - `clear/` — `/clear`: drops `messages[1:]`, closes the current session log, mints a new one. Old file is left on disk.
+  - `context/` — `/context`: prints session metrics (file, user-turn count, tool-call count, message count, approx char count). Token usage deferred.
+  - `resume/` — `/resume <filename>`: closes the current log, parses the target file, extends `messages` with its history, re-opens the target in append mode so the resumed session continues writing back to the same file.
 - **Models**: listed in `models/chat.txt` (must support tool calling) and `models/summarize.txt` (used by `web_research`). Preferred first; later entries are fallbacks.

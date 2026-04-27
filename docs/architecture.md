@@ -26,14 +26,14 @@ The same tool package is also exposed as a standalone MCP server via `tools/serv
 
 ## A single turn, step by step
 
-1. `agent.loop.main()` reads a line from stdin and appends `{"role": "user", ...}` to the conversation history.
+1. `agent.loop.main()` reads a line from stdin. Lines starting with `/` are dispatched as slash commands (`/context`, `/clear`, `/resume`); see the [README](../README.md#slash-commands). Otherwise the line is appended as `{"role": "user", ...}` to the conversation history.
 2. It calls `run_agent(client, messages)` from `agent.run`.
 3. `run_agent` enters a loop:
    1. `_stream_with_fallback` sends the messages + tool schemas to OpenRouter using `stream=True`. If the first model in `models/chat.txt` returns a retryable error, it walks the list (see [model-fallback.md](model-fallback.md)).
    2. `_consume_stream` prints streamed text tokens as they arrive and accumulates any streamed tool-call fragments into a dict keyed by tool-call index.
    3. If no tool calls were requested, the accumulated text is returned — that's the final assistant reply.
    4. Otherwise, the assistant message (with `tool_calls`) is appended to history, each tool call is dispatched locally via `execute_tool_call`, the result is appended as a `role: "tool"` message, and the loop repeats.
-4. Back in `loop.main()`, the final reply is appended as `{"role": "assistant", ...}` and we wait for the next user input.
+4. Back in `loop.main()`, the final reply is appended as `{"role": "assistant", ...}`, the new tail of messages is written to the session log (`agent/session_log.py`, files in gitignored `sessions/`), and we wait for the next user input. On error rollback nothing is logged.
 
 ## Error handling surfaces
 
