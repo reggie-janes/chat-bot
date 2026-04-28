@@ -37,6 +37,27 @@ Each turn the model is shown the conversation plus a list of tool schemas. If it
 
 ### Configure environment
 
+#### Windows (native, no dev container)
+
+If you'd rather run on Windows directly:
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) (PowerShell):
+   ```powershell
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
+2. From the project root:
+   ```powershell
+   copy .env.example .env
+   # Edit .env and paste your OpenRouter API key
+   uv sync
+   ```
+
+`uv sync` downloads a managed Python 3.14 if none is installed, and pulls
+in `pyreadline3` (REPL line editing & history) automatically as a
+Windows-only dependency.
+
+#### Dev container
+
 Inside the dev container:
 
 ```bash

@@ -10,6 +10,7 @@ dependencies = [
     "openai",
     "python-dotenv",
     "trafilatura",
+    "pyreadline3; sys_platform == 'win32'",
 ]
 
 [dependency-groups]
