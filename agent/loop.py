@@ -1,5 +1,6 @@
 """Interactive REPL loop: read user input, call the agent, handle errors, repeat."""
 
+import readline  # noqa: F401  — importing upgrades input() with line editing & history
 import traceback
 from datetime import datetime
 from pathlib import Path
