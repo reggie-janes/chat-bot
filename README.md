@@ -14,7 +14,7 @@ The agent runs an interactive chat loop where the model autonomously calls tools
 
 ## How it works
 
-Each turn the model is shown the conversation plus a list of tool schemas. If it emits tool calls, the REPL dispatches them locally, appends the JSON results to history, and re-streams — looping until the model returns plain text. Free-tier rate limits are absorbed by walking an ordered fallback chain in `models/chat.txt`. Tool calls are capped per turn so runaway chains can't burn the context window. See [docs/architecture.md](docs/architecture.md#the-repl-loop-at-a-glance) for the full flow.
+Each turn the model is shown the conversation plus a list of tool schemas. If it emits tool calls, the REPL (Read-Eval-Print Loop) dispatches them locally, appends the JSON results to history, and re-streams — looping until the model returns plain text. Free-tier rate limits are absorbed by walking an ordered fallback chain in `models/chat.txt`. Tool calls are capped per turn so runaway chains can't burn the context window. See [docs/architecture.md](docs/architecture.md#the-repl-loop-at-a-glance) for the full flow.
 
 ## Prerequisites
 
@@ -51,10 +51,6 @@ If you'd rather run on Windows directly:
    # Edit .env and paste your OpenRouter API key
    uv sync
    ```
-
-`uv sync` downloads a managed Python 3.14 if none is installed, and pulls
-in `pyreadline3` (REPL line editing & history) automatically as a
-Windows-only dependency.
 
 #### Dev container
 
