@@ -26,9 +26,12 @@ The `agent/` package is the glue between the user, OpenRouter, and the tools.
 
 The top-level entry point. Loops:
 
-1. Call `_stream_with_fallback(client, messages)` to get `(content_parts, tool_calls)` from the current model.
-2. If there are no tool calls, return the accumulated text.
-3. Otherwise, append the assistant message (with its `tool_calls` array) to `messages`, execute each tool call via `execute_tool_call`, append each result as a `role: "tool"` message, and loop.
+1. Rebuild the system message with live `time` and `notes` sections spliced in (see `tools.time.render_prompt_section` / `tools.notes.render_prompt_section`), so a note added by a tool call is visible on the very next stream.
+2. Call `_stream_with_fallback(client, messages)` to get `(content_parts, tool_calls)` from the current model.
+3. If there are no tool calls, return the accumulated text.
+4. Otherwise, append the assistant message (with its `tool_calls` array) to `messages`, execute each tool call via `execute_tool_call`, append each result as a `role: "tool"` message, and loop.
+
+A hard cap of `MAX_TOOL_CALLS_PER_TURN` (10) bounds the loop. When two calls remain, a soft system warning is appended once. When the cap is hit, a system message announces budget exhaustion and the next stream is issued with `tools=[]`, so the model is forced to answer with what it already has.
 
 ### `_stream_with_fallback(client, messages)`
 
@@ -46,19 +49,21 @@ Walks an OpenRouter streaming response. Two things accumulate:
 - **Text deltas** — printed immediately (with an `Agent: ` prefix the first time) so the user sees tokens as they arrive; also collected into `content_parts` for history.
 - **Tool-call deltas** — tool calls arrive as fragments: the `id`, the `function.name`, and pieces of `function.arguments` (a streamed JSON string). They are keyed by `tc_delta.index` so multiple parallel tool calls are reassembled correctly.
 
-### `execute_tool_call(tc)`
+### `execute_tool_call(tc, index=None, total=None)`
 
-Takes a reassembled `{"id", "name", "arguments"}` dict, parses the arguments JSON (falling back to `{}` on parse error), looks up the function in `tools.TOOL_FUNCTIONS`, and calls it. Any exception raised by the tool is caught and turned into `{"error": "Tool '<name>' raised <ExceptionType>: <message>"}` so one broken tool can't crash the REPL.
+Takes a reassembled `{"id", "name", "arguments"}` dict, parses the arguments JSON (falling back to `{}` on parse error), and looks up the function in `tools.TOOL_FUNCTIONS` — first by exact name, then by lowercased name to tolerate small-model capitalisation glitches (`Calculator`, `WEATHER`). Any exception raised by the tool is caught and turned into `{"error": "Tool '<name>' raised <ExceptionType>: <message>"}` so one broken tool can't crash the REPL.
 
-Prints a truncated trace line (`-> calling <name>(...) = ...`) so the user can see what the model chose to do.
+Prints a truncated trace line (`-> [n/MAX] calling <name>(...) = ...`) so the user can see what the model chose to do and how much of the per-turn tool budget has been spent.
 
 ## `loop.py`
 
 Plain `while True` REPL:
 
-- Reads input; `quit` / `exit` / Ctrl-C / EOF break out cleanly.
+- Reads input via `input()`. `readline` is imported for its side effect — line editing and history come for free.
+- `quit` / `exit` / Ctrl-C / EOF break out cleanly.
 - Slash-command lines (`/context`, `/clear`, `/resume <filename>`) are intercepted before being sent to the model; see `commands/` and the [README](../README.md#slash-commands).
-- Records `turn_start` before calling `run_agent`, so on an `OpenAIError` it can `del messages[turn_start:]` to remove the user message *and* any partial assistant/tool messages that `run_agent` may have appended. Ctrl-C mid-turn does the same thing, so interrupting a long tool loop doesn't leave a mangled history.
+- Calls `refresh_session_time()` once per user turn (not per `run_agent` iteration) so the injected timestamp doesn't churn during long tool loops.
+- Records `turn_start` before calling `run_agent`, so on an `OpenAIError`, generic `Exception`, or `KeyboardInterrupt` it can `del messages[turn_start:]` to remove the user message *and* any partial assistant/tool messages that `run_agent` may have appended. Interrupting a long tool loop never leaves mangled history.
 - On success, appends `{"role": "assistant", "content": reply}` and writes the new tail (`messages[turn_start:]`) to the session log via `ctx.session_log.append_*`. On error rollback nothing is logged — the failed turn never happened.
 
 ## `session_log.py`
