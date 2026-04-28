@@ -1,10 +1,18 @@
 """Filesystem layer for notes: directory, locking, frontmatter R/W, eviction."""
 
-import fcntl
 import sys
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
+
+try:
+    import fcntl  # POSIX
+except ImportError:
+    fcntl = None  # type: ignore[assignment]
+    try:
+        import msvcrt  # Windows
+    except ImportError:
+        msvcrt = None  # type: ignore[assignment]
 
 from . import parsing
 
@@ -25,11 +33,25 @@ def _locked_notes_dir():
     """
     lock_path = NOTES_DIR / ".lock"
     with open(lock_path, "a") as f:
-        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-        try:
+        if fcntl is not None:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        elif msvcrt is not None:
+            # Windows: msvcrt.locking locks a byte range on the file. Lock 1 byte
+            # at offset 0; LK_LOCK blocks until the lock is acquired.
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            # No locking primitive available; serialisation is best-effort.
             yield
-        finally:
-            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
 def _write_frontmatter(path: Path, meta: dict[str, str], body: str) -> None:
