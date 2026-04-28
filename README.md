@@ -4,35 +4,17 @@ An educational Python project showing how AI agents use tools. Built on OpenRout
 
 The agent runs an interactive chat loop where the model autonomously calls tools (calculator, math, clock, persistent notes, weather, web search, web fetch, web research) via a ReAct-style loop. The same tools are also exposed as an MCP server for use by external MCP clients.
 
-```mermaid
-flowchart LR
-    classDef user fill:#fef3c7,stroke:#b45309,color:#78350f
-    classDef agent fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
-    classDef tool fill:#dcfce7,stroke:#16a34a,color:#14532d
-    classDef io fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+## What it can do
 
-    You(["You: …"]):::user
-    Loop["agent/loop.py<br/>REPL"]:::user
-    Run["agent/run.py<br/>stream + tool dispatch"]:::agent
-    Models[("models/<br/>chat.txt · summarize.txt")]:::agent
-    OR(["OpenRouter"]):::agent
-    Tools["tools/<br/>calculator · math · notes · time<br/>weather · web_search · web_fetch · web_research"]:::tool
-    Log[("sessions/*.md<br/>session log")]:::io
-    Mem[("memory/*.md<br/>persistent notes")]:::io
+- **Compute** — evaluate expressions and apply math functions (`calculator`, `math`).
+- **Sense the world** — current date/time and live weather (`time`, `weather`).
+- **Browse** — search, fetch, and synthesise answers from the web (`web_search`, `web_fetch`, `web_research`).
+- **Remember** — write persistent notes that auto-inject into the system prompt every turn (`notes`).
+- **Resume** — every session is logged to Markdown; `/resume <file>` continues an old conversation.
 
-    You --> Loop
-    Loop -->|"slash cmds<br/>/clear /resume /context"| Loop
-    Loop --> Run
-    Run -->|"stream"| OR
-    Run -.->|"fallback chain"| Models
-    Run -->|"dispatch"| Tools
-    Tools -->|"role:tool result"| Run
-    Run --> Loop
-    Loop --> Log
-    Tools <--> Mem
-```
+## How it works
 
-A deeper, step-by-step view of the loop lives in [docs/architecture.md](docs/architecture.md#the-repl-loop-at-a-glance).
+Each turn the model is shown the conversation plus a list of tool schemas. If it emits tool calls, the REPL dispatches them locally, appends the JSON results to history, and re-streams — looping until the model returns plain text. Free-tier rate limits are absorbed by walking an ordered fallback chain in `models/chat.txt`. Tool calls are capped per turn so runaway chains can't burn the context window. See [docs/architecture.md](docs/architecture.md#the-repl-loop-at-a-glance) for the full flow.
 
 ## Prerequisites
 
