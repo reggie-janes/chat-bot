@@ -1,6 +1,14 @@
 """Interactive REPL loop: read user input, call the agent, handle errors, repeat."""
 
-import readline  # noqa: F401  — importing upgrades input() with line editing & history
+try:
+    import readline  # noqa: F401  — importing upgrades input() with line editing & history
+except ImportError:
+    # Windows: stdlib readline is unavailable. `pyreadline3` provides the same hook
+    # if installed; otherwise input() falls back to the basic line editor.
+    try:
+        import pyreadline3  # noqa: F401
+    except ImportError:
+        pass
 import traceback
 from datetime import datetime
 from pathlib import Path
