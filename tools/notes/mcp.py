@@ -8,7 +8,8 @@ mcp = FastMCP("notes")
 DESCRIPTION = (
     "Manage persistent freeform notes that are auto-injected into the "
     "assistant's system prompt every turn (so you don't need to call 'list' "
-    "to see them). Actions: 'add', 'list', 'remove'."
+    "to see them). Actions: 'add', 'list', 'remove'. "
+    "If you need to remove a note, consider replacing it with another one (only if required)."
 )
 
 
