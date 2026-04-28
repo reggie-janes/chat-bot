@@ -75,6 +75,9 @@ See each subpackage's README for the full parameter / return shape and examples.
 |------|-------------|-------------|--------|
 | Calculator | `calculator` | Evaluate math expressions. | [tools/calculator](../tools/calculator/README.md) |
 | Math | `math` | Apply a math function (sqrt, exp, ln) to a number. | [tools/math](../tools/math/README.md) |
-| Time | `get_current_time` | Current local date, time, and UTC offset. | [tools/time](../tools/time/README.md) |
-| Notes | `manage_notes` | Add / list / remove persistent freeform notes (with optional TTL); auto-injected into the system prompt. | [tools/notes](../tools/notes/README.md) |
+| Time | `get_current_time` | Current local date, time, and UTC offset. Also auto-injects a session timestamp into the system prompt. | [tools/time](../tools/time/README.md) |
+| Notes | `manage_notes` | Add / list / replace / remove persistent freeform notes (with optional TTL); auto-injected into the system prompt. | [tools/notes](../tools/notes/README.md) |
 | Weather | `get_weather` | Current weather for a city via Open-Meteo (network call). | [tools/weather](../tools/weather/README.md) |
+| Web search | `web_search` | Search the web via Tavily → Brave → DuckDuckGo fallback chain. | [tools/web_search](../tools/web_search/README.md) |
+| Web fetch | `web_fetch` | Download a URL and return its main body as Markdown. | [tools/web_fetch](../tools/web_fetch/README.md) |
+| Web research | `web_research` | Search + fetch + summarise multiple pages into one focused answer. Uses `models/summarize.txt` for the internal summariser call. | [tools/web_research](../tools/web_research/README.md) |

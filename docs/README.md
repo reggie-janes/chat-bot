@@ -18,3 +18,6 @@ Each tool subpackage has its own README with the tool's schema, examples, and fa
 - [tools/notes](../tools/notes/README.md)
 - [tools/time](../tools/time/README.md)
 - [tools/weather](../tools/weather/README.md)
+- [tools/web_search](../tools/web_search/README.md)
+- [tools/web_fetch](../tools/web_fetch/README.md)
+- [tools/web_research](../tools/web_research/README.md)
